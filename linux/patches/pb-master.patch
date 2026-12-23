@@ -1,0 +1,68 @@
+diff --git a/Source/Engine/Genres.cpp b/Source/Engine/Genres.cpp
+index 43e23d3..e7bc5ba 100644
+--- a/Source/Engine/Genres.cpp
++++ b/Source/Engine/Genres.cpp
+@@ -245,7 +245,9 @@ namespace pbm
+     std::vector<Target> loadCustomTargets()
+     {
+         std::vector<Target> list;
+-        for (auto& f : customTargetFolder().findChildFiles (File::findFiles, false, "*.pbtarget"))
++        auto files = customTargetFolder().findChildFiles (File::findFiles, false, "*.pbtarget");
++        files.sort();
++        for (auto& f : files)
+         {
+             auto x = XmlDocument::parse (f);
+             if (x == nullptr || ! x->hasTagName ("PBTARGET"))
+diff --git a/Source/Services.cpp b/Source/Services.cpp
+index ec54392..236ddab 100644
+--- a/Source/Services.cpp
++++ b/Source/Services.cpp
+@@ -210,7 +210,7 @@ namespace pbm
+                     std::unique_ptr<AudioFormatReader> r (fm.createReaderFor (file));
+                     if (r == nullptr) continue;
+                     // lautester Teil: ganze Datei (bis 10 min), die Analyse gewichtet laute Stellen über das Gating
+-                    const int n = (int) jmin<int64> (r->lengthInSamples, (int64) (r->sampleRate * 600.0));
++                    const int n = (int) std::min<int64> (r->lengthInSamples, (int64) (r->sampleRate * 600.0));
+                     AudioBuffer<float> b (2, jmax (1, n));
+                     r->read (&b, 0, n, 0, true, true);
+                     auto f = analyse (b, r->sampleRate);
+@@ -409,7 +409,7 @@ namespace pbm
+                 finished.fetch_add (1);
+                 return;
+             }
+-            const int n = (int) jmin<int64> (r->lengthInSamples, (int64) (r->sampleRate * 600.0));
++            const int n = (int) std::min<int64> (r->lengthInSamples, (int64) (r->sampleRate * 600.0));
+             AudioBuffer<float> b (2, n);
+             r->read (&b, 0, n, 0, true, true);
+             auto features = analyse (b, r->sampleRate);
+diff --git a/kit/FhPro.cpp b/kit/FhPro.cpp
+index 669b91c..4014c01 100644
+--- a/kit/FhPro.cpp
++++ b/kit/FhPro.cpp
+@@ -94,10 +94,10 @@ namespace pb::pro
+             t.dark = false;
+             t.bgTop = Colour (0xfffafafb);   t.bgBottom = Colour (0xffeceef1);
+             t.text = Colour (0xff202327);    t.muted = Colour (0xff50565e);     t.faint = Colour (0xff666c75);
+-            t.line = ink (0.09f);            t.line2 = ink (0.16f);             t.grid = ink (0.055f);     t.grid2 = ink (0.11f);
+-            t.ctrl = ink (0.05f);            t.ctrlHi = Colours::white;         t.track = ink (0.10f);
++            t.line = pro::ink (0.09f);            t.line2 = pro::ink (0.16f);             t.grid = pro::ink (0.055f);     t.grid2 = pro::ink (0.11f);
++            t.ctrl = pro::ink (0.05f);            t.ctrlHi = Colours::white;         t.track = pro::ink (0.10f);
+             t.capHi = Colours::white;        t.capLo = Colour (0xffdadde2);     t.capEdge = Colour (0xffb9bec5);
+-            t.capRing = ink (0.06f);         t.groove = Colour (0xff202327);    t.tick = ink (0.20f);
++            t.capRing = pro::ink (0.06f);         t.groove = Colour (0xff202327);    t.tick = pro::ink (0.20f);
+             t.ink = Colours::white;          t.panel = white (0.75f);
+             t.footBg = white (0.55f);
+             t.chipBg = Colours::white;       t.glowBase = Colour (0xffeceef1);
+diff --git a/tools/import_modules.py b/tools/import_modules.py
+index c03a299..6abb9d3 100644
+--- a/tools/import_modules.py
++++ b/tools/import_modules.py
+@@ -17,7 +17,7 @@
+ # Kit oder Designsystem eines Plugins weicht vom Stand in FH Master ab - gebaut wird gegen den Stand in FH Master.
+ import argparse, hashlib, os, re, sys
+ 
+-PROJECTS = r"D:\Claude Projekte"
++PROJECTS = os.environ.get("FH_MODULES_DIR", r"D:\Claude Projekte")
+ HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+ 
+ MODULES = [

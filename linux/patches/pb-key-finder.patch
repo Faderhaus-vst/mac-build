@@ -1,0 +1,146 @@
+diff --git a/kit/FhKeyLink.h b/kit/FhKeyLink.h
+index 9565c76..d17fd70 100644
+--- a/kit/FhKeyLink.h
++++ b/kit/FhKeyLink.h
+@@ -77,6 +77,13 @@
+ #include <cstdlib>
+ #include <chrono>
+ 
++#if defined (__linux__)
++ #include <cstdio>
++ #include <fcntl.h>
++ #include <sys/mman.h>
++ #include <unistd.h>
++#endif
++
+ #ifndef FH_KEYLINK_MAPPING_NAME
+  #define FH_KEYLINK_MAPPING_NAME L"Local\\FaderhausKeyLink_v1"
+ #endif
+@@ -205,10 +212,43 @@ namespace fh::keylink
+             return (uint64_t) std::chrono::duration_cast<std::chrono::milliseconds> (
+                        std::chrono::steady_clock::now().time_since_epoch()).count();
+         }
++       #if defined (__linux__)
++        inline uint32_t processId() noexcept  { return (uint32_t) ::getpid(); }
++
++        /** Linux: POSIX shared memory of this user (/dev/shm), new memory is zero-filled. nullptr = not available. */
++        inline void* mapShared (const char* name, size_t bytes) noexcept
++        {
++            char path[96];
++            std::snprintf (path, sizeof (path), "/%s-%u", name, (unsigned) ::getuid());
++            const int fd = ::shm_open (path, O_RDWR | O_CREAT | O_CLOEXEC, 0600);
++            if (fd < 0)
++                return nullptr;
++            void* p = MAP_FAILED;
++            if (::ftruncate (fd, (off_t) bytes) == 0)
++                p = ::mmap (nullptr, bytes, PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);
++            ::close (fd);
++            return p == MAP_FAILED ? nullptr : p;
++        }
++       #else
+         inline uint32_t processId() noexcept  { return 1; }
++       #endif
+         inline Block* block() noexcept
+         {
+-            static Block* const base = static_cast<Block*> (std::calloc (1, (size_t) kBytes));
++            static Block* const base = []() -> Block*
++            {
++               #if defined (__linux__) && ! defined (FH_KEYLINK_PRIVATE)
++                if (auto* b = static_cast<Block*> (mapShared ("FaderhausKeyLink_v1", (size_t) kBytes)))
++                {
++                    if (b->magic == 0)
++                    {
++                        b->version = kVersion;
++                        reinterpret_cast<std::atomic<uint32_t>*> (&b->magic)->store (kMagic, std::memory_order_release);
++                    }
++                    return b;
++                }
++               #endif
++                return static_cast<Block*> (std::calloc (1, (size_t) kBytes));
++            }();
+             return base;
+         }
+        #endif
+diff --git a/kit/FhPro.cpp b/kit/FhPro.cpp
+index 669b91c..4014c01 100644
+--- a/kit/FhPro.cpp
++++ b/kit/FhPro.cpp
+@@ -94,10 +94,10 @@ namespace pb::pro
+             t.dark = false;
+             t.bgTop = Colour (0xfffafafb);   t.bgBottom = Colour (0xffeceef1);
+             t.text = Colour (0xff202327);    t.muted = Colour (0xff50565e);     t.faint = Colour (0xff666c75);
+-            t.line = ink (0.09f);            t.line2 = ink (0.16f);             t.grid = ink (0.055f);     t.grid2 = ink (0.11f);
+-            t.ctrl = ink (0.05f);            t.ctrlHi = Colours::white;         t.track = ink (0.10f);
++            t.line = pro::ink (0.09f);            t.line2 = pro::ink (0.16f);             t.grid = pro::ink (0.055f);     t.grid2 = pro::ink (0.11f);
++            t.ctrl = pro::ink (0.05f);            t.ctrlHi = Colours::white;         t.track = pro::ink (0.10f);
+             t.capHi = Colours::white;        t.capLo = Colour (0xffdadde2);     t.capEdge = Colour (0xffb9bec5);
+-            t.capRing = ink (0.06f);         t.groove = Colour (0xff202327);    t.tick = ink (0.20f);
++            t.capRing = pro::ink (0.06f);         t.groove = Colour (0xff202327);    t.tick = pro::ink (0.20f);
+             t.ink = Colours::white;          t.panel = white (0.75f);
+             t.footBg = white (0.55f);
+             t.chipBg = Colours::white;       t.glowBase = Colour (0xffeceef1);
+diff --git a/kit/FhScopeLink.h b/kit/FhScopeLink.h
+index ab9de59..84328ca 100644
+--- a/kit/FhScopeLink.h
++++ b/kit/FhScopeLink.h
+@@ -92,6 +92,13 @@
+ #include <cmath>
+ #include <random>
+ #include <chrono>
++
++#if defined (__linux__)
++ #include <cstdio>
++ #include <fcntl.h>
++ #include <sys/mman.h>
++ #include <unistd.h>
++#endif
+ #include <cstdlib>
+ #include <cstddef>
+ 
+@@ -274,10 +281,45 @@ namespace fh::scopelink
+             return (uint64_t) std::chrono::duration_cast<std::chrono::milliseconds> (
+                        std::chrono::steady_clock::now().time_since_epoch()).count();
+         }
++       #if defined (__linux__)
++        inline uint32_t processId() noexcept  { return (uint32_t) ::getpid(); }
++
++        /** Linux: POSIX shared memory of this user (/dev/shm), new memory is zero-filled. nullptr = not available. */
++        inline void* mapShared (const char* name, size_t bytes) noexcept
++        {
++            char path[96];
++            std::snprintf (path, sizeof (path), "/%s-%u", name, (unsigned) ::getuid());
++            const int fd = ::shm_open (path, O_RDWR | O_CREAT | O_CLOEXEC, 0600);
++            if (fd < 0)
++                return nullptr;
++            void* p = MAP_FAILED;
++            if (::ftruncate (fd, (off_t) bytes) == 0)
++                p = ::mmap (nullptr, bytes, PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);
++            ::close (fd);
++            return p == MAP_FAILED ? nullptr : p;
++        }
++       #else
+         inline uint32_t processId() noexcept  { return 1; }
++       #endif
+         inline uint8_t* block() noexcept
+         {
+-            static uint8_t* const base = static_cast<uint8_t*> (std::calloc (1, (size_t) kTotalBytes));
++            static uint8_t* const base = []() -> uint8_t*
++            {
++               #if defined (__linux__)
++                if (auto* p = static_cast<uint8_t*> (mapShared ("FaderhausScopeLink_v1", (size_t) kTotalBytes)))
++                {
++                    auto* dir = reinterpret_cast<Directory*> (p);
++                    if (dir->magic == 0)
++                    {
++                        dir->version = kVersion; dir->slotCount = kMaxSlots; dir->ringSize = kRingSize;
++                        dir->headerBytes = kHeaderBytes; dir->sampleBytes = sizeof (BeamSample); dir->slotStride = kSlotStride;
++                        reinterpret_cast<std::atomic<uint32_t>*> (&dir->magic)->store (kMagic, std::memory_order_release);
++                    }
++                    return p;
++                }
++               #endif
++                return static_cast<uint8_t*> (std::calloc (1, (size_t) kTotalBytes));
++            }();
+             return base;
+         }
+        #endif

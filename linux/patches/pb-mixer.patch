@@ -1,0 +1,69 @@
+diff --git a/Source/PluginBrowser.cpp b/Source/PluginBrowser.cpp
+index b0823f1..c66e916 100644
+--- a/Source/PluginBrowser.cpp
++++ b/Source/PluginBrowser.cpp
+@@ -36,7 +36,7 @@ PluginBrowser::PluginBrowser (PluginCatalog& c, const String& t, std::function<S
+     };
+     fileButton.onClick = [this]
+     {
+-        chooser = std::make_unique<FileChooser> (title, File(), catalog.canHostVst2() ? "*.vst3;*.dll" : "*.vst3");
++        chooser = std::make_unique<FileChooser> (title, File(), catalog.canHostVst2() ? (JUCE_LINUX ? "*.vst3;*.so" : "*.vst3;*.dll") : "*.vst3");
+         chooser->launchAsync (FileBrowserComponent::openMode | FileBrowserComponent::canSelectFiles | FileBrowserComponent::canSelectDirectories,
+                               [this] (const FileChooser& fc)
+                               {
+diff --git a/Source/PluginCatalog.cpp b/Source/PluginCatalog.cpp
+index 11fa70a..c4f2466 100644
+--- a/Source/PluginCatalog.cpp
++++ b/Source/PluginCatalog.cpp
+@@ -23,7 +23,11 @@ PluginCatalog::PluginCatalog()
+ File PluginCatalog::faderhausPluginList()
+ {
+     // die Faderhaus-App speichert ihren Scan unter %APPDATA%\PluginLauncher (der interne Name ist geblieben)
++   #if JUCE_LINUX
++    return File::getSpecialLocation (File::userApplicationDataDirectory).getChildFile ("Faderhaus").getChildFile ("plugins.txt");
++   #else
+     return File::getSpecialLocation (File::userApplicationDataDirectory).getChildFile ("PluginLauncher").getChildFile ("plugins.txt");
++   #endif
+ }
+ 
+ bool PluginCatalog::isSelf (const String& name)
+@@ -73,7 +77,7 @@ void PluginCatalog::refresh()
+             return;
+ 
+         const bool isVst3 = f.hasFileExtension ("vst3");
+-        const bool isVst2 = f.hasFileExtension ("dll");
++        const bool isVst2 = f.hasFileExtension (JUCE_LINUX ? "so" : "dll");
+         if (! isVst3 && ! (isVst2 && vst2))
+             return;
+ 
+@@ -99,8 +103,12 @@ void PluginCatalog::refresh()
+                 add (f, true);
+ 
+     // 2. Standard-VST3-Ordner (Bundles sind Ordner - nicht hineinsteigen)
++   #if JUCE_LINUX
++    const Array<File> roots { File::getSpecialLocation (File::userHomeDirectory).getChildFile (".vst3"), File ("/usr/lib/vst3"), File ("/usr/local/lib/vst3") };
++   #else
+     const Array<File> roots { File (SystemStats::getEnvironmentVariable ("CommonProgramFiles", "C:\\Program Files\\Common Files")).getChildFile ("VST3"),
+                               File::getSpecialLocation (File::windowsLocalAppData).getChildFile ("Programs").getChildFile ("Common").getChildFile ("VST3") };
++   #endif
+ 
+     std::function<void (const File&, int)> walk = [&] (const File& dir, int depth)
+     {
+diff --git a/kit/FhPro.cpp b/kit/FhPro.cpp
+index 0e46d13..ba5bdb4 100644
+--- a/kit/FhPro.cpp
++++ b/kit/FhPro.cpp
+@@ -94,10 +94,10 @@ namespace pb::pro
+             t.dark = false;
+             t.bgTop = Colour (0xfffafafb);   t.bgBottom = Colour (0xffeceef1);
+             t.text = Colour (0xff202327);    t.muted = Colour (0xff50565e);     t.faint = Colour (0xff666c75);
+-            t.line = ink (0.09f);            t.line2 = ink (0.16f);             t.grid = ink (0.055f);     t.grid2 = ink (0.11f);
+-            t.ctrl = ink (0.05f);            t.ctrlHi = Colours::white;         t.track = ink (0.10f);
++            t.line = pro::ink (0.09f);            t.line2 = pro::ink (0.16f);             t.grid = pro::ink (0.055f);     t.grid2 = pro::ink (0.11f);
++            t.ctrl = pro::ink (0.05f);            t.ctrlHi = Colours::white;         t.track = pro::ink (0.10f);
+             t.capHi = Colours::white;        t.capLo = Colour (0xffdadde2);     t.capEdge = Colour (0xffb9bec5);
+-            t.capRing = ink (0.06f);         t.groove = Colour (0xff202327);    t.tick = ink (0.20f);
++            t.capRing = pro::ink (0.06f);         t.groove = Colour (0xff202327);    t.tick = pro::ink (0.20f);
+             t.ink = Colours::white;          t.panel = white (0.75f);
+             t.footBg = white (0.55f);
+             t.chipBg = Colours::white;       t.glowBase = Colour (0xffeceef1);

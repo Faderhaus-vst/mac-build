@@ -1,0 +1,71 @@
+# Workflow des Bau-Repos (dort .github/workflows/build.yml). Standard-Rechner sind für öffentliche Repos kostenlos,
+# höchstens fünf Mac-Jobs laufen gleichzeitig. Veröffentlicht wird hier nichts, alles landet als Artefakt.
+name: macOS
+on:
+  push: { branches: [main], paths-ignore: ['**.md'] }
+  workflow_dispatch:
+    inputs:
+      ids: { description: 'Produkte (Leerzeichen), leer = Probe', required: false, default: '' }
+permissions: { contents: read }
+concurrency: { group: '${{ github.event_name }}', cancel-in-progress: true }
+env:
+  PROBE: pb-gain pb-eq-2 pb-saturation-2 pb-key-finder pb-reverb-3d pb-oscilloscope
+  JUCE: d60b7a78030661574a615b586d9325ba7a7fa7dd
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs: { groups: '${{ steps.p.outputs.groups }}' }
+    steps:
+      - id: p
+        env: { IDS: '${{ inputs.ids }}' }
+        run: python3 -c "import os,json;i=(os.environ['IDS'] or os.environ['PROBE']).split();n=min(4,len(i));print('groups='+json.dumps([' '.join(i[k::n]) for k in range(n)]))" >> "$GITHUB_OUTPUT"
+  plugins:
+    needs: plan
+    runs-on: macos-26
+    timeout-minutes: 350
+    strategy: { fail-fast: false, matrix: { group: '${{ fromJson(needs.plan.outputs.groups) }}' } }
+    steps:
+      - uses: actions/checkout@v7
+      - run: brew install ninja ccache || true
+      - uses: actions/cache@v6
+        with: { path: work/ccache, key: 'ccache-${{ strategy.job-index }}-${{ github.run_id }}', restore-keys: 'ccache-' }
+      - env: { GROUP: '${{ matrix.group }}' }
+        run: bash mac/build-products.sh mac/products.tsv work $GROUP
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with: { name: 'plugins-${{ strategy.job-index }}', path: work/out }
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with: { name: 'log-${{ strategy.job-index }}', path: work/log }
+  app:
+    runs-on: macos-26
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7
+      - run: brew install ninja || true
+      - run: |
+          git init -q juce && cd juce && git fetch -q --depth 1 https://github.com/juce-framework/JUCE.git $JUCE && git checkout -q FETCH_HEAD
+          cd .. && python3 mac/adapt.py juce --juce
+      - run: bash mac/build-app.sh "$PWD/juce" build-app dist
+      - run: |
+          cmake -S mac/plugin-check -B build-check -G Ninja -DJUCE_DIR="$PWD/juce" -DCMAKE_BUILD_TYPE=Release "-DCMAKE_OSX_ARCHITECTURES=arm64;x86_64" -DCMAKE_OSX_DEPLOYMENT_TARGET=11.0
+          cmake --build build-check && ditto -c -k --keepParent build-check/PluginCheck_artefacts/Release/PluginCheck.app dist/PluginCheck.zip
+      - uses: actions/upload-artifact@v7
+        with: { name: app, path: dist }
+  test:
+    needs: [plugins, app]
+    if: always() && needs.app.result == 'success'
+    strategy: { fail-fast: false, matrix: { os: [macos-15, macos-26, macos-15-intel] } }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with: { path: got }
+      - run: mkdir -p packages && cp -R got/plugins-*/* packages/ && ditto -x -k got/app/PluginCheck.zip . && ls packages
+      - run: bash mac/check-products.sh PluginCheck.app/Contents/MacOS/PluginCheck packages report
+      - if: always()
+        run: bash mac/test-app.sh got/app/Faderhaus-Mac.zip packages report
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with: { name: 'report-${{ matrix.os }}', path: report }

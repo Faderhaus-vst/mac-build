@@ -1,0 +1,1287 @@
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index f08ede0..5e31dbc 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -16,7 +16,13 @@ include(kit/PbKit.cmake)
+ include(Engine/FhVisEngine.cmake)
+ 
+ # Ein-/Ausgabe außerhalb der Engine: MP4 (Media Foundation), Spout, System-Audio (WASAPI Loopback)
+-set(VISUALS_IO Io/Mp4Writer.cpp Io/SpoutSender.cpp Io/LoopbackCapture.cpp)
++if(WIN32)
++    set(VISUALS_MP4 Io/Mp4Writer.cpp)
++    set(VISUALS_IO ${VISUALS_MP4} Io/SpoutSender.cpp Io/LoopbackCapture.cpp)
++else()   # Linux: ffmpeg und PulseAudio/PipeWire des Systems, kein Spout
++    set(VISUALS_MP4 Io/Mp4WriterLinux.cpp)
++    set(VISUALS_IO ${VISUALS_MP4} Io/SpoutSenderLinux.cpp Io/LoopbackCaptureLinux.cpp)
++endif()
+ set(VISUALS_APP Source/VisualHost.cpp Source/VisualsEditor.cpp Source/SceneBrowser.cpp Source/SceneSettings.cpp Source/OutputWindow.cpp Source/MidiLearn.cpp Source/Plugin.cpp)
+ 
+ pb_add_plugin(PbVisuals
+@@ -40,7 +46,7 @@ target_include_directories(PbVisualsTest PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/Eng
+ 
+ # Offline-Renderer: Bilder + MP4 der Szenen aus dem Testsignal (zum Prüfen, Beispielvideos)
+ juce_add_console_app(FhVisualsRender PRODUCT_NAME "FhVisualsRender")
+-target_sources(FhVisualsRender PRIVATE Tools/RenderTool.cpp Io/Mp4Writer.cpp)
++target_sources(FhVisualsRender PRIVATE Tools/RenderTool.cpp ${VISUALS_MP4})
+ fhvis_engine_add(FhVisualsRender)
+ target_include_directories(FhVisualsRender PRIVATE Tools Io)
+ # Szenen-Pakete (Quelle): das Szenen-Repo neben diesem (fh-visuals-scenes/scenes)
+diff --git a/Engine/EglContext.h b/Engine/EglContext.h
+new file mode 100644
+index 0000000..4cb450d
+--- /dev/null
++++ b/Engine/EglContext.h
+@@ -0,0 +1,98 @@
++#pragma once
++
++// OpenGL-Kontext ohne Fenster über EGL (Linux): Gegenstück zum unsichtbaren WGL-Fenster unter Windows.
++// Ein Kontext gehört dem Thread, der create() ruft. Gezeichnet wird nur in Framebuffer.
++
++#include <EGL/egl.h>
++#include <EGL/eglext.h>
++#include <cstring>
++
++#ifndef EGL_PLATFORM_SURFACELESS_MESA
++ #define EGL_PLATFORM_SURFACELESS_MESA 0x31DD
++#endif
++
++struct EglContext
++{
++    EGLDisplay display = EGL_NO_DISPLAY;
++    EGLContext context = EGL_NO_CONTEXT;
++    EGLSurface surface = EGL_NO_SURFACE;
++
++    struct Version { int major, minor; bool core; };
++
++    /** Erste Version der Liste, die der Treiber kann. nullptr = ok, sonst Fehlertext. */
++    const char* create (const Version* versions, int numVersions, bool debug = false)
++    {
++        destroy();
++        const char* error = "EGL is not available";
++
++        // 1. Anzeige des Desktops (die Grafikkarte, die er benutzt), 2. ohne Desktop (Mesa)
++        for (int attempt = 0; attempt < 2 && context == EGL_NO_CONTEXT; ++attempt)
++        {
++            EGLDisplay d = EGL_NO_DISPLAY;
++            if (attempt == 0)
++                d = eglGetDisplay (EGL_DEFAULT_DISPLAY);
++            else if (auto get = (PFNEGLGETPLATFORMDISPLAYEXTPROC) eglGetProcAddress ("eglGetPlatformDisplayEXT"))
++                d = get (EGL_PLATFORM_SURFACELESS_MESA, (void*) EGL_DEFAULT_DISPLAY, nullptr);
++
++            // eglTerminate gibt es hier nie: die Anzeige teilt sich der ganze Prozess (Host, andere Plugins)
++            if (d == EGL_NO_DISPLAY || ! eglInitialize (d, nullptr, nullptr) || ! eglBindAPI (EGL_OPENGL_API))
++                continue;
++
++            const EGLint wanted[] = { EGL_SURFACE_TYPE, EGL_PBUFFER_BIT, EGL_RENDERABLE_TYPE, EGL_OPENGL_BIT,
++                                      EGL_RED_SIZE, 8, EGL_GREEN_SIZE, 8, EGL_BLUE_SIZE, 8, EGL_NONE };
++            EGLConfig config {};
++            EGLint count = 0;
++            if (! eglChooseConfig (d, wanted, &config, 1, &count) || count < 1)
++            {
++                error = "No EGL configuration for OpenGL";
++                continue;
++            }
++
++            for (int i = 0; i < numVersions && context == EGL_NO_CONTEXT; ++i)
++            {
++                const EGLint attribs[] = { EGL_CONTEXT_MAJOR_VERSION, versions[i].major, EGL_CONTEXT_MINOR_VERSION, versions[i].minor,
++                                           EGL_CONTEXT_OPENGL_PROFILE_MASK, versions[i].core ? EGL_CONTEXT_OPENGL_CORE_PROFILE_BIT
++                                                                                             : EGL_CONTEXT_OPENGL_COMPATIBILITY_PROFILE_BIT,
++                                           EGL_CONTEXT_OPENGL_DEBUG, debug ? EGL_TRUE : EGL_FALSE, EGL_NONE };
++                context = eglCreateContext (d, config, EGL_NO_CONTEXT, attribs);
++            }
++            if (context == EGL_NO_CONTEXT)
++            {
++                error = "The graphics driver does not offer the required OpenGL version";
++                continue;
++            }
++
++            const EGLint size[] = { EGL_WIDTH, 16, EGL_HEIGHT, 16, EGL_NONE };
++            surface = eglCreatePbufferSurface (d, config, size);   // darf fehlen (surfaceless)
++            display = d;
++            if (! makeCurrent())
++            {
++                error = "eglMakeCurrent failed";
++                destroy();
++            }
++        }
++        return context != EGL_NO_CONTEXT ? nullptr : error;
++    }
++
++    bool isValid() const   { return context != EGL_NO_CONTEXT; }
++
++    bool makeCurrent() const
++    {
++        return context != EGL_NO_CONTEXT && eglBindAPI (EGL_OPENGL_API) && eglMakeCurrent (display, surface, surface, context);
++    }
++
++    void destroy()
++    {
++        if (context != EGL_NO_CONTEXT)
++        {
++            if (eglGetCurrentContext() == context)
++                eglMakeCurrent (display, EGL_NO_SURFACE, EGL_NO_SURFACE, EGL_NO_CONTEXT);
++            eglDestroyContext (display, context);
++        }
++        if (surface != EGL_NO_SURFACE)
++            eglDestroySurface (display, surface);
++        context = EGL_NO_CONTEXT;
++        surface = EGL_NO_SURFACE;
++        display = EGL_NO_DISPLAY;
++    }
++};
+diff --git a/Engine/FfmpegProcess.h b/Engine/FfmpegProcess.h
+new file mode 100644
+index 0000000..22d5e59
+--- /dev/null
++++ b/Engine/FfmpegProcess.h
+@@ -0,0 +1,186 @@
++#pragma once
++
++// Linux: ffmpeg/ffprobe des Systems als Hilfsprogramm (Gegenstück zu Media Foundation unter Windows).
++// Rohdaten gehen über einen Socket statt einer Pipe: bricht ffmpeg ab, bekommt der Host kein SIGPIPE.
++
++#include <juce_core/juce_core.h>
++#include <cerrno>
++#include <fcntl.h>
++#include <string>
++#include <signal.h>
++#include <spawn.h>
++#include <sys/socket.h>
++#include <sys/wait.h>
++#include <unistd.h>
++#include <vector>
++
++extern char** environ;
++
++class FfmpegProcess
++{
++public:
++    enum class Direction { write, read };   // wir schreiben nach stdin bzw. lesen von stdout
++
++    ~FfmpegProcess()   { kill(); }
++
++    bool start (const juce::StringArray& args, Direction direction)
++    {
++        kill();
++        int fds[2];
++        if (socketpair (AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0, fds) != 0)
++            return false;
++
++        posix_spawn_file_actions_t actions;
++        posix_spawn_file_actions_init (&actions);
++        const bool toChild = direction == Direction::write;
++        posix_spawn_file_actions_adddup2 (&actions, fds[1], toChild ? 0 : 1);
++        posix_spawn_file_actions_addopen (&actions, toChild ? 1 : 0, "/dev/null", toChild ? O_WRONLY : O_RDONLY, 0);
++        posix_spawn_file_actions_addopen (&actions, 2, "/dev/null", O_WRONLY, 0);
++
++        std::vector<std::string> text;
++        for (auto& a : args) text.push_back (a.toStdString());
++        std::vector<char*> argv;
++        for (auto& t : text) argv.push_back (t.data());
++        argv.push_back (nullptr);
++
++        const int result = posix_spawnp (&pid, argv[0], &actions, nullptr, argv.data(), environ);
++        posix_spawn_file_actions_destroy (&actions);
++        ::close (fds[1]);
++        if (result != 0)
++        {
++            ::close (fds[0]);
++            pid = -1;
++            return false;
++        }
++        fd = fds[0];
++        return true;
++    }
++
++    bool isRunning() const   { return pid > 0; }
++
++    bool write (const void* data, size_t size)
++    {
++        auto* p = static_cast<const char*> (data);
++        while (size > 0 && fd >= 0)
++        {
++            const auto n = ::send (fd, p, size, MSG_NOSIGNAL);
++            if (n < 0 && errno == EINTR) continue;
++            if (n <= 0) return false;
++            p += n;
++            size -= (size_t) n;
++        }
++        return size == 0;
++    }
++
++    /** Liest genau size Bytes; false = Ende oder Fehler. */
++    bool read (void* data, size_t size)
++    {
++        auto* p = static_cast<char*> (data);
++        while (size > 0 && fd >= 0)
++        {
++            const auto n = ::recv (fd, p, size, 0);
++            if (n < 0 && errno == EINTR) continue;
++            if (n <= 0) return false;
++            p += n;
++            size -= (size_t) n;
++        }
++        return size == 0;
++    }
++
++    /** Eingabe schließen und auf das Ende warten. true = Exit-Code 0. */
++    bool finish()
++    {
++        closeFd();
++        if (pid <= 0) return false;
++        int status = 0;
++        while (waitpid (pid, &status, 0) < 0 && errno == EINTR) {}
++        pid = -1;
++        return WIFEXITED (status) && WEXITSTATUS (status) == 0;
++    }
++
++    void kill()
++    {
++        if (pid > 0) ::kill (pid, SIGKILL);
++        finish();
++    }
++
++    /** Von einem anderen Thread: laufendes read()/write() beenden (aufräumen macht danach kill()). */
++    void interrupt()   { if (fd >= 0) ::shutdown (fd, SHUT_RDWR); }
++
++    //==================================================================================================================
++    /** Ganze Ausgabe eines kurzen Aufrufs; leer = Programm fehlt oder Fehler. */
++    static juce::String output (const juce::StringArray& args)
++    {
++        FfmpegProcess p;
++        if (! p.start (args, Direction::read))
++            return {};
++        juce::MemoryOutputStream out;
++        char buffer[4096];
++        for (;;)
++        {
++            const auto n = ::recv (p.fd, buffer, sizeof (buffer), 0);
++            if (n < 0 && errno == EINTR) continue;
++            if (n <= 0) break;
++            out.write (buffer, (size_t) n);
++        }
++        return p.finish() ? out.toString() : juce::String();
++    }
++
++    static const char* missing()   { return "ffmpeg is not installed (install the package \"ffmpeg\")"; }
++
++    /** H.264-Encoder dieser ffmpeg-Fassung ("" = keiner). Einmal gefragt, dann gemerkt. */
++    static juce::String h264Encoder()
++    {
++        static const juce::String name = []
++        {
++            const auto list = output ({ "ffmpeg", "-hide_banner", "-encoders" });
++            for (auto* n : { "libx264", "libopenh264" })
++                if (list.contains (n)) return juce::String (n);
++            return juce::String();
++        }();
++        return name;
++    }
++
++    struct Info
++    {
++        bool ok = false, hasVideo = false, hasAudio = false;
++        int width = 0, height = 0;
++        double fps = 0.0, seconds = 0.0;
++        juce::String videoCodec, audioCodec;
++    };
++
++    static Info inspect (const juce::File& file)
++    {
++        Info info;
++        const auto json = juce::JSON::parse (output ({ "ffprobe", "-v", "error", "-of", "json", "-show_entries",
++                                                       "stream=codec_type,codec_name,width,height,avg_frame_rate:format=duration",
++                                                       "file:" + file.getFullPathName() }));
++        if (auto* streams = json["streams"].getArray())
++            for (auto& s : *streams)
++            {
++                if (s["codec_type"].toString() == "video" && ! info.hasVideo)
++                {
++                    info.hasVideo = true;
++                    info.width = (int) s["width"];
++                    info.height = (int) s["height"];
++                    info.videoCodec = s["codec_name"].toString();
++                    const auto rate = s["avg_frame_rate"].toString();
++                    const auto den = rate.fromFirstOccurrenceOf ("/", false, false).getDoubleValue();
++                    info.fps = den > 0.0 ? rate.getDoubleValue() / den : 0.0;
++                }
++                else if (s["codec_type"].toString() == "audio" && ! info.hasAudio)
++                {
++                    info.hasAudio = true;
++                    info.audioCodec = s["codec_name"].toString();
++                }
++            }
++        info.seconds = json["format"]["duration"].toString().getDoubleValue();
++        info.ok = info.hasVideo && info.width > 0 && info.height > 0;
++        return info;
++    }
++
++private:
++    pid_t pid = -1;
++    int fd = -1;
++    void closeFd()   { if (fd >= 0) { ::close (fd); fd = -1; } }
++};
+diff --git a/Engine/FhVisEngine.cmake b/Engine/FhVisEngine.cmake
+index 3f1140a..4a56913 100644
+--- a/Engine/FhVisEngine.cmake
++++ b/Engine/FhVisEngine.cmake
+@@ -31,6 +31,10 @@ set(FHVIS_ENGINE_SOURCES
+     ${FHVIS_ENGINE_DIR}/scenes/SandScene.cpp
+     ${FHVIS_ENGINE_DIR}/LoopExport.cpp)
+ 
++if(NOT WIN32)
++    list(TRANSFORM FHVIS_ENGINE_SOURCES REPLACE "/VideoReader.cpp" "/VideoReaderLinux.cpp")
++endif()
++
+ file(GLOB FHVIS_SHADER_FILES CONFIGURE_DEPENDS ${FHVIS_ENGINE_DIR}/shaders/*.glsl ${FHVIS_ENGINE_DIR}/shaders/manifests/*.json)
+ set(FHVIS_SHADERS_CPP ${CMAKE_BINARY_DIR}/fhvis_generated/FhVisShaders.cpp)
+ add_custom_command(OUTPUT ${FHVIS_SHADERS_CPP}
+@@ -42,6 +46,9 @@ function(fhvis_engine_add target)
+     target_sources(${target} PRIVATE ${FHVIS_ENGINE_SOURCES} ${FHVIS_SHADERS_CPP})
+     target_include_directories(${target} PRIVATE ${FHVIS_ENGINE_DIR})
+     target_link_libraries(${target} PRIVATE juce::juce_opengl juce::juce_dsp)
++    if(NOT WIN32)
++        target_link_libraries(${target} PRIVATE EGL)
++    endif()
+     if(MSVC)
+         target_compile_options(${target} PRIVATE /utf-8)
+     endif()
+diff --git a/Engine/GlContext.cpp b/Engine/GlContext.cpp
+index 0fed5eb..a863019 100644
+--- a/Engine/GlContext.cpp
++++ b/Engine/GlContext.cpp
+@@ -1,3 +1,4 @@
++#ifdef _WIN32
+ #ifndef NOMINMAX
+  #define NOMINMAX
+ #endif
+@@ -162,3 +163,52 @@ namespace fhvis
+         }
+     }
+ }
++
++#else   // Linux: EGL ohne Fenster; die Flächen im Editor bekommen fertige Bilder (VisualHost.cpp)
++
++#include "GlContext.h"
++#include "EglContext.h"
++#include <juce_opengl/juce_opengl.h>
++#include <mutex>
++
++namespace fhvis
++{
++    using namespace juce::gl;
++
++    namespace { std::once_flag functionsLoaded; }
++
++    struct GlContext::Native { EglContext egl; };
++
++    GlContext::GlContext() : native (std::make_unique<Native>()) {}
++    GlContext::~GlContext()   { destroy(); }
++    bool GlContext::isValid() const          { return native->egl.isValid(); }
++    void* GlContext::nativeContext() const   { return native->egl.context; }
++    void* GlContext::nativeDc() const        { return nullptr; }
++    bool GlContext::preparePixelFormat (void*)   { return true; }
++
++    bool GlContext::create (Profile profile, bool debug)
++    {
++        destroy();
++        const EglContext::Version best[] = { { 4, 6, false }, { 4, 3, false }, { 4, 3, true }, { 3, 3, true } };
++        const EglContext::Version only33[] = { { 3, 3, true } };
++        const auto* message = profile == Profile::core33 ? native->egl.create (only33, 1, debug) : native->egl.create (best, 4, debug);
++        if (message != nullptr) { lastError = message; return false; }
++        std::call_once (functionsLoaded, [] { juce::gl::loadFunctions(); });
++        if (glGenFramebuffers == nullptr || glCreateShader == nullptr || glGenVertexArrays == nullptr)
++        {
++            lastError = "OpenGL 3.3 functions missing";
++            destroy();
++            return false;
++        }
++        lastError.clear();
++        return true;
++    }
++
++    void GlContext::destroy()                 { native->egl.destroy(); }
++    bool GlContext::makeCurrent()             { return native->egl.makeCurrent(); }
++    bool GlContext::makeCurrentOn (void*)     { return false; }
++    void GlContext::swapBuffers (void*)       {}
++    void GlContext::setSwapInterval (int)     {}
++    void GlContext::pumpMessages()            {}
++}
++#endif
+diff --git a/Engine/Library/Crypto.cpp b/Engine/Library/Crypto.cpp
+index 6f7db16..f7c6772 100644
+--- a/Engine/Library/Crypto.cpp
++++ b/Engine/Library/Crypto.cpp
+@@ -1,17 +1,21 @@
+ #include "Crypto.h"
+ #include <cstring>
+ 
++#include <algorithm>
++#ifdef _WIN32
+ #ifndef NOMINMAX
+  #define NOMINMAX
+ #endif
+ #include <windows.h>
+ #include <bcrypt.h>
+ #pragma comment (lib, "bcrypt.lib")
++#endif
+ 
+ namespace fhvis::crypto
+ {
+     namespace
+     {
++       #ifdef _WIN32
+         template <size_t N>
+         std::array<uint8_t, N> cngHash (LPCWSTR alg, const void* data, size_t size)
+         {
+@@ -23,6 +27,113 @@ namespace fhvis::crypto
+             BCryptCloseAlgorithmProvider (h, 0);
+             return out;
+         }
++       #else
++        // SHA-2 (FIPS 180-4) für Systeme ohne Windows CNG. Die Konstanten sind die Nachkommastellen der Wurzeln der
++        // ersten Primzahlen und stehen deshalb nicht als Zahlen hier, sondern werden ganzzahlig berechnet.
++        struct Sha2Constants
++        {
++            uint64_t k[80] {}, h[8] {};
++
++            /** Erste 64 Nachkommabits der n-ten Wurzel (n = 2 oder 3) von p. */
++            static uint64_t rootFraction (unsigned p, int n)
++            {
++                // größtes x mit x^n <= p * 2^(64n), bitweise; Rechnung in 32-Bit-Gliedern
++                using Big = std::array<uint32_t, 8>;
++                const auto mul = [] (const Big& a, const Big& b)
++                {
++                    Big r {};
++                    for (size_t i = 0; i < 8; ++i)
++                    {
++                        uint64_t carry = 0;
++                        for (size_t j = 0; i + j < 8; ++j)
++                        {
++                            const uint64_t t = (uint64_t) a[i] * b[j] + r[i + j] + carry;
++                            r[i + j] = (uint32_t) t;
++                            carry = t >> 32;
++                        }
++                    }
++                    return r;
++                };
++                Big target {};
++                target[(size_t) (2 * n)] = p;
++                Big x {};
++                for (int bit = 68; bit >= 0; --bit)
++                {
++                    Big t = x;
++                    t[(size_t) (bit / 32)] |= 1u << (bit % 32);
++                    const auto square = mul (t, t);
++                    const auto power = n == 2 ? square : mul (square, t);
++                    if (! std::lexicographical_compare (target.rbegin(), target.rend(), power.rbegin(), power.rend()))
++                        x = t;
++                }
++                return ((uint64_t) x[1] << 32) | x[0];
++            }
++
++            Sha2Constants()
++            {
++                int found = 0;
++                for (unsigned p = 2; found < 80; ++p)
++                {
++                    bool prime = true;
++                    for (unsigned d = 2; d * d <= p; ++d) prime = prime && p % d != 0;
++                    if (! prime) continue;
++                    if (found < 8) h[found] = rootFraction (p, 2);
++                    k[found++] = rootFraction (p, 3);
++                }
++            }
++        };
++
++        const Sha2Constants& sha2()   { static const Sha2Constants c; return c; }
++
++        /** Word = uint32_t: SHA-256, uint64_t: SHA-512 (Konstanten von SHA-256 = obere 32 Bit derselben Zahlen). */
++        template <typename Word, size_t N>
++        std::array<uint8_t, N> sha2Hash (const void* data, size_t size)
++        {
++            constexpr size_t word = sizeof (Word), block = 16 * word;
++            constexpr int rounds = word == 4 ? 64 : 80, shift = word == 4 ? 32 : 0;
++            const auto rotr = [] (Word v, int n) { return (Word) ((v >> n) | (v << ((int) word * 8 - n))); };
++            constexpr int r[12] = { word == 4 ? 7 : 1, word == 4 ? 18 : 8, word == 4 ? 3 : 7, word == 4 ? 17 : 19, word == 4 ? 19 : 61, word == 4 ? 10 : 6,
++                                    word == 4 ? 6 : 14, word == 4 ? 11 : 18, word == 4 ? 25 : 41, word == 4 ? 2 : 28, word == 4 ? 13 : 34, word == 4 ? 22 : 39 };
++
++            std::vector<uint8_t> m ((const uint8_t*) data, (const uint8_t*) data + size);
++            m.push_back (0x80);
++            while (m.size() % block != block - 8) m.push_back (0);   // die obere Hälfte der Länge bleibt 0
++            if (word == 8)   // Längenfeld ist 16 Byte: acht Nullen davor müssen noch in denselben oder nächsten Block passen
++            {
++                m.resize (size);
++                m.push_back (0x80);
++                while (m.size() % block != block - 16) m.push_back (0);
++                m.insert (m.end(), 8, 0);
++            }
++            for (int i = 7; i >= 0; --i) m.push_back ((uint8_t) (((uint64_t) size * 8) >> (i * 8)));
++
++            Word h[8];
++            for (int i = 0; i < 8; ++i) h[i] = (Word) (sha2().h[i] >> shift);
++            for (size_t at = 0; at < m.size(); at += block)
++            {
++                Word w[80] {};
++                for (size_t i = 0; i < block; ++i) w[i / word] = (Word) ((w[i / word] << 8) | m[at + i]);
++                for (int i = 16; i < rounds; ++i)
++                    w[i] = (Word) (w[i - 16] + (rotr (w[i - 15], r[0]) ^ rotr (w[i - 15], r[1]) ^ (w[i - 15] >> r[2]))
++                                   + w[i - 7] + (rotr (w[i - 2], r[3]) ^ rotr (w[i - 2], r[4]) ^ (w[i - 2] >> r[5])));
++                Word s[8];
++                std::memcpy (s, h, sizeof (s));
++                for (int i = 0; i < rounds; ++i)
++                {
++                    const Word t1 = (Word) (s[7] + (rotr (s[4], r[6]) ^ rotr (s[4], r[7]) ^ rotr (s[4], r[8])) + ((s[4] & s[5]) ^ (~s[4] & s[6]))
++                                            + (Word) (sha2().k[i] >> shift) + w[i]);
++                    const Word t2 = (Word) ((rotr (s[0], r[9]) ^ rotr (s[0], r[10]) ^ rotr (s[0], r[11])) + ((s[0] & s[1]) ^ (s[0] & s[2]) ^ (s[1] & s[2])));
++                    for (int j = 7; j > 0; --j) s[j] = s[j - 1];
++                    s[4] = (Word) (s[4] + t1);
++                    s[0] = (Word) (t1 + t2);
++                }
++                for (int i = 0; i < 8; ++i) h[i] = (Word) (h[i] + s[i]);
++            }
++            std::array<uint8_t, N> out {};
++            for (size_t i = 0; i < N; ++i) out[i] = (uint8_t) (h[i / word] >> (8 * (word - 1 - i % word)));
++            return out;
++        }
++       #endif
+ 
+         //==============================================================================================================
+         // Ed25519 nach TweetNaCl (gemeinfrei). Feldelemente: 16 Glieder à 16 Bit.
+@@ -245,8 +356,13 @@ namespace fhvis::crypto
+         }
+     }
+ 
++   #ifdef _WIN32
+     std::array<uint8_t, 32> sha256 (const void* data, size_t size)   { return cngHash<32> (BCRYPT_SHA256_ALGORITHM, data, size); }
+     std::array<uint8_t, 64> sha512 (const void* data, size_t size)   { return cngHash<64> (BCRYPT_SHA512_ALGORITHM, data, size); }
++   #else
++    std::array<uint8_t, 32> sha256 (const void* data, size_t size)   { return sha2Hash<uint32_t, 32> (data, size); }
++    std::array<uint8_t, 64> sha512 (const void* data, size_t size)   { return sha2Hash<uint64_t, 64> (data, size); }
++   #endif
+ 
+     std::string toHex (const uint8_t* d, size_t n)
+     {
+diff --git a/Engine/VideoReaderLinux.cpp b/Engine/VideoReaderLinux.cpp
+new file mode 100644
+index 0000000..64203ad
+--- /dev/null
++++ b/Engine/VideoReaderLinux.cpp
+@@ -0,0 +1,87 @@
++// Video lesen unter Linux über das ffmpeg des Systems. Windows: VideoReader.cpp (Media Foundation).
++// ffmpeg liefert ein festes Bildraster; Sprünge starten es an der passenden Stelle neu.
++
++#include "VideoReader.h"
++#include "FfmpegProcess.h"
++#include <cmath>
++
++namespace fhvis
++{
++    struct VideoReader::Impl
++    {
++        FfmpegProcess process;
++        double fps = 30.0, nextTime = 0.0;
++    };
++
++    VideoReader::VideoReader() = default;
++    VideoReader::~VideoReader()   { close(); }
++
++    void VideoReader::close()   { impl.reset(); currentPts = nextPts = -1.0; }
++
++    bool VideoReader::open (const juce::File& f, juce::String& error)
++    {
++        close();
++        const auto info = FfmpegProcess::inspect (f);
++        if (! info.ok)
++        {
++            error = FfmpegProcess::output ({ "ffprobe", "-version" }).isEmpty() ? juce::String (FfmpegProcess::missing())
++                                                                                : juce::String ("Could not open video");
++            return false;
++        }
++        impl = std::make_unique<Impl>();
++        impl->fps = info.fps > 0.0 ? juce::jlimit (1.0, 60.0, info.fps) : 30.0;
++        frameW = info.width;
++        frameH = info.height;
++        durationSec = info.seconds > 0.0 ? info.seconds : 1.0;
++        file = f;
++        return true;
++    }
++
++    bool VideoReader::seek (double seconds)
++    {
++        const double start = std::floor (seconds * impl->fps + 1.0e-6) / impl->fps;
++        currentPts = nextPts = -1.0;
++        impl->nextTime = start;
++        return impl->process.start ({ "ffmpeg", "-v", "error", "-noautorotate", "-ss", juce::String (start, 6), "-i", "file:" + file.getFullPathName(),
++                                      "-an", "-sn", "-vf", "fps=" + juce::String (impl->fps, 6) + ",scale=" + juce::String (frameW) + ":" + juce::String (frameH),
++                                      "-f", "rawvideo", "-pix_fmt", "bgra", "pipe:1" }, FfmpegProcess::Direction::read);
++    }
++
++    bool VideoReader::readNext (std::vector<uint8_t>& bgra)
++    {
++        bgra.resize ((size_t) frameW * (size_t) frameH * 4);
++        if (! impl->process.isRunning() || ! impl->process.read (bgra.data(), bgra.size()))
++            return false;
++        currentPts = impl->nextTime;
++        impl->nextTime += 1.0 / impl->fps;
++        return true;
++    }
++
++    bool VideoReader::frameAt (double seconds, std::vector<uint8_t>& bgra, int& w, int& h)
++    {
++        if (impl == nullptr)
++            return false;
++        const double t = std::fmod (std::max (0.0, seconds), durationSec);
++        const double frame = 1.0 / impl->fps;
++        w = frameW; h = frameH;
++
++        bool got = false;
++        if (currentPts < 0.0 || t + 0.001 < currentPts || t > currentPts + 2.0)
++        {
++            seek (t);
++            if (! readNext (bgra))
++            {
++                seek (0.0);   // hinter dem letzten Bild
++                return readNext (bgra);
++            }
++            got = true;
++        }
++        for (int guard = 0; currentPts + frame <= t + 1.0e-6 && guard < 240; ++guard)
++        {
++            if (! readNext (bgra))
++                return got;   // letztes Bild stehen lassen, bis die Schleife vorn beginnt
++            got = true;
++        }
++        return got;
++    }
++}
+diff --git a/Engine/scenes/RaymarchScene.cpp b/Engine/scenes/RaymarchScene.cpp
+index 270ddf2..b203f0f 100644
+--- a/Engine/scenes/RaymarchScene.cpp
++++ b/Engine/scenes/RaymarchScene.cpp
+@@ -5,7 +5,12 @@ namespace fhvis
+ {
+     bool RaymarchScene::init (const Caps&, juce::String& error)
+     {
+-        return prog.build (def.shader, fullscreenVertexShader(), std::string (shaders::get ("rm_common")) + shaders::get (def.shader), error);
++        // rm_common ruft map(); Szenen, die nicht darüber gehen (Event Horizon), müssen es trotzdem definieren - manche
++        // Treiber (Mesa) binden sonst nicht, auch wenn die Funktion nie benutzt wird
++        std::string scene = shaders::get (def.shader);
++        if (scene.find ("float map (") == std::string::npos && scene.find ("float map(") == std::string::npos)
++            scene += "\nfloat map (vec3 p)   { return 1.0e9; }\n";
++        return prog.build (def.shader, fullscreenVertexShader(), std::string (shaders::get ("rm_common")) + scene, error);
+     }
+ 
+     void RaymarchScene::reset (uint32_t seed)
+diff --git a/Engine/scenes/Scenes.cpp b/Engine/scenes/Scenes.cpp
+index 7c340ff..d97c6bf 100644
+--- a/Engine/scenes/Scenes.cpp
++++ b/Engine/scenes/Scenes.cpp
+@@ -213,7 +213,10 @@ namespace fhvis
+     int loadScenesFrom (const juce::File& dir, juce::StringArray* errors)
+     {
+         int n = 0;
+-        for (auto& sub : dir.findChildFiles (juce::File::findDirectories, false))
++        // sortiert: Windows liefert Ordner nach Namen, Linux in beliebiger Reihenfolge
++        auto folders = dir.findChildFiles (juce::File::findDirectories, false);
++        folders.sort();
++        for (auto& sub : folders)
+         {
+             const auto json = sub.getChildFile ("scene.json");
+             if (! json.existsAsFile() || sub.getFileName().startsWithChar ('.') || sub.getFileName().endsWith (".tmp"))
+diff --git a/Io/LoopbackCaptureLinux.cpp b/Io/LoopbackCaptureLinux.cpp
+new file mode 100644
+index 0000000..e92a9d2
+--- /dev/null
++++ b/Io/LoopbackCaptureLinux.cpp
+@@ -0,0 +1,82 @@
++// System-Audio unter Linux: "Monitor" eines Ausgangs über PulseAudio bzw. PipeWire (pactl, parec; Paket pulseaudio-utils).
++// Windows: LoopbackCapture.cpp (WASAPI Loopback).
++
++#include "LoopbackCapture.h"
++#include "FfmpegProcess.h"
++#include <atomic>
++#include <thread>
++
++namespace fhvis
++{
++    std::vector<LoopbackCapture::Device> LoopbackCapture::listDevices()
++    {
++        std::vector<Device> out;
++        const auto standard = FfmpegProcess::output ({ "pactl", "get-default-sink" }).trim();
++        for (auto& line : juce::StringArray::fromLines (FfmpegProcess::output ({ "pactl", "list", "short", "sinks" })))
++        {
++            const auto fields = juce::StringArray::fromTokens (line, "\t", {});
++            if (fields.size() < 2) continue;
++            Device d;
++            d.id = fields[1];
++            d.name = fields[1].fromFirstOccurrenceOf (".", false, false).replaceCharacters ("_-", "  ");
++            if (d.name.isEmpty()) d.name = d.id;
++            d.isDefault = d.id == standard;
++            out.push_back (d);
++        }
++        return out;
++    }
++
++    struct LoopbackCapture::Impl
++    {
++        FfmpegProcess process;
++        std::thread thread;
++        std::atomic<bool> running { false };
++    };
++
++    LoopbackCapture::LoopbackCapture() = default;
++    LoopbackCapture::~LoopbackCapture()   { stop(); }
++
++    bool LoopbackCapture::isRunning() const   { return impl != nullptr && impl->running; }
++
++    bool LoopbackCapture::start (const juce::String& deviceId, Callback cb, juce::String& error)
++    {
++        stop();
++        const auto sink = deviceId.isNotEmpty() ? deviceId : FfmpegProcess::output ({ "pactl", "get-default-sink" }).trim();
++        if (sink.isEmpty())
++        {
++            error = "No audio devices (pactl is missing or no sound server is running)";
++            return false;
++        }
++        impl = std::make_unique<Impl>();
++        if (! impl->process.start ({ "parec", "--raw", "--format=float32le", "--rate=48000", "--channels=2", "--latency-msec=20",
++                                     "--device=" + sink + ".monitor" }, FfmpegProcess::Direction::read))
++        {
++            error = "parec is not installed (package \"pulseaudio-utils\")";
++            impl.reset();
++            return false;
++        }
++        rate = 48000.0;
++        impl->running = true;
++        impl->thread = std::thread ([p = impl.get(), callback = std::move (cb)]
++        {
++            constexpr int n = 240;   // 5 ms
++            std::vector<float> data (n * 2), l (n), r (n);
++            while (p->running && p->process.read (data.data(), data.size() * sizeof (float)))
++            {
++                for (int i = 0; i < n; ++i) { l[(size_t) i] = data[(size_t) i * 2]; r[(size_t) i] = data[(size_t) i * 2 + 1]; }
++                if (callback) callback (l.data(), r.data(), n, 48000.0);
++            }
++            p->running = false;
++        });
++        return true;
++    }
++
++    void LoopbackCapture::stop()
++    {
++        if (impl == nullptr) return;
++        impl->running = false;
++        impl->process.interrupt();   // beendet das Warten auf Daten
++        if (impl->thread.joinable()) impl->thread.join();
++        impl.reset();
++    }
++}
+diff --git a/Io/Mp4WriterLinux.cpp b/Io/Mp4WriterLinux.cpp
+new file mode 100644
+index 0000000..46ffe2b
+--- /dev/null
++++ b/Io/Mp4WriterLinux.cpp
+@@ -0,0 +1,165 @@
++// MP4-Datei (H.264 + AAC) unter Linux über das ffmpeg des Systems. Windows: Mp4Writer.cpp (Media Foundation).
++//
++// Das Bild geht sofort durch ffmpeg in eine Zwischendatei neben dem Ziel, der Ton als PCM in eine zweite.
++// finish() fügt beide zusammen (Bild ohne neue Kompression).
++
++#include "Mp4Writer.h"
++#include "FfmpegProcess.h"
++
++struct Mp4Writer::Impl
++{
++    juce::File target, videoFile, audioFile;
++    FfmpegProcess video;
++    std::unique_ptr<juce::FileOutputStream> audio;
++    std::vector<int16_t> pcm;
++    ~Impl()
++    {
++        video.kill();
++        audio.reset();
++        videoFile.deleteFile();
++        audioFile.deleteFile();
++    }
++};
++
++Mp4Writer::Mp4Writer() = default;
++Mp4Writer::~Mp4Writer()   { abort(); }
++
++bool Mp4Writer::open (const juce::File& file, const Options& o)
++{
++    abort();
++    options = o;
++    options.width &= ~1;
++    options.height &= ~1;
++    options.channels = juce::jlimit (1, 2, options.channels);
++    if (options.sampleRate != 44100 && options.sampleRate != 48000)
++    {
++        lastError = "AAC needs 44100 or 48000 Hz";
++        return false;
++    }
++    if (options.videoBitrate <= 0)
++    {
++        const bool big = options.height > 720;
++        options.videoBitrate = big ? (options.fps > 30 ? 16000000 : 12000000) : (options.fps > 30 ? 9000000 : 6500000);
++    }
++
++    const auto encoder = FfmpegProcess::h264Encoder();
++    if (encoder.isEmpty())
++    {
++        lastError = FfmpegProcess::output ({ "ffmpeg", "-version" }).isEmpty() ? juce::String (FfmpegProcess::missing())
++                                                                               : juce::String ("This ffmpeg cannot write H.264 (libx264 or libopenh264 is missing)");
++        return false;
++    }
++
++    file.deleteFile();
++    file.getParentDirectory().createDirectory();
++    impl = std::make_unique<Impl>();
++    impl->target = file;
++    impl->videoFile = file.getSiblingFile ("." + file.getFileNameWithoutExtension() + ".video.mp4");
++    impl->audioFile = file.getSiblingFile ("." + file.getFileNameWithoutExtension() + ".audio.pcm");
++    impl->audioFile.deleteFile();
++    impl->audio = impl->audioFile.createOutputStream();
++
++    juce::StringArray args { "ffmpeg", "-y", "-v", "error", "-f", "rawvideo", "-pix_fmt", "bgra",
++                             "-s", juce::String (options.width) + "x" + juce::String (options.height), "-r", juce::String (options.fps), "-i", "pipe:0",
++                             "-vf", "scale=out_color_matrix=bt709:out_range=tv,format=yuv420p",
++                             "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-color_range", "tv",
++                             "-c:v", encoder, "-b:v", juce::String (options.videoBitrate), "-r", juce::String (options.fps) };
++    if (encoder == "libx264")
++        args.addArray ({ "-profile:v", "high", "-preset", "fast" });
++    args.add ("file:" + impl->videoFile.getFullPathName());
++
++    if (impl->audio == nullptr || ! impl->video.start (args, FfmpegProcess::Direction::write))
++    {
++        lastError = impl->audio == nullptr ? juce::String ("Cannot write to this folder") : juce::String (FfmpegProcess::missing());
++        impl = nullptr;
++        return false;
++    }
++    frames = audioSamples = 0;
++    lastError.clear();
++    return true;
++}
++
++bool Mp4Writer::writeFrame (const uint8_t* bgra, int stride)
++{
++    if (impl == nullptr)
++        return false;
++    const size_t row = (size_t) options.width * 4;
++    bool ok = true;
++    if ((size_t) stride == row)
++        ok = impl->video.write (bgra, row * (size_t) options.height);
++    else
++        for (int y = 0; y < options.height && ok; ++y)
++            ok = impl->video.write (bgra + (size_t) y * (size_t) stride, row);
++    if (! ok)
++    {
++        lastError = "ffmpeg stopped while writing the video";
++        return false;
++    }
++    ++frames;
++    return true;
++}
++
++bool Mp4Writer::writeAudio (const float* const* chans, int numChannels, int numSamples)
++{
++    if (impl == nullptr || numSamples <= 0)
++        return impl != nullptr;
++    const int ch = options.channels;
++    impl->pcm.resize ((size_t) (numSamples * ch));
++    for (int i = 0; i < numSamples; ++i)
++        for (int c = 0; c < ch; ++c)
++            impl->pcm[(size_t) (i * ch + c)] = (int16_t) juce::jlimit (-32768, 32767, (int) std::lrint (chans[juce::jmin (c, numChannels - 1)][i] * 32767.0f));
++    if (! impl->audio->write (impl->pcm.data(), impl->pcm.size() * sizeof (int16_t)))
++    {
++        lastError = "Could not write the audio (disk full?)";
++        return false;
++    }
++    audioSamples += numSamples;
++    return true;
++}
++
++bool Mp4Writer::finish()
++{
++    if (impl == nullptr)
++        return false;
++    bool ok = impl->video.finish();
++    impl->audio->flush();
++    ok = ok && impl->audio->getStatus().wasOk();
++    impl->audio.reset();
++
++    if (ok)
++    {
++        juce::StringArray args { "ffmpeg", "-y", "-v", "error", "-i", "file:" + impl->videoFile.getFullPathName() };
++        if (audioSamples > 0)
++            args.addArray ({ "-f", "s16le", "-ar", juce::String (options.sampleRate), "-ac", juce::String (options.channels),
++                             "-i", "file:" + impl->audioFile.getFullPathName(), "-c:a", "aac", "-b:a", juce::String (options.audioBytesPerSecond * 8) });
++        args.addArray ({ "-c:v", "copy", "-movflags", "+faststart", "file:" + impl->target.getFullPathName() });
++        FfmpegProcess mux;
++        ok = mux.start (args, FfmpegProcess::Direction::write) && mux.finish();
++    }
++    if (! ok)
++    {
++        lastError = "ffmpeg could not finish the file";
++        impl->target.deleteFile();
++    }
++    impl = nullptr;
++    return ok;
++}
++
++void Mp4Writer::abort()   { impl = nullptr; }
++
++Mp4Writer::Probe Mp4Writer::probe (const juce::File& file)
++{
++    const auto info = FfmpegProcess::inspect (file);
++    Probe p;
++    p.hasVideo = info.hasVideo;
++    p.hasAudio = info.hasAudio;
++    p.width = info.width;
++    p.height = info.height;
++    p.fps = info.fps;
++    p.seconds = info.seconds;
++    p.videoCodec = info.videoCodec == "h264" ? "H.264" : "other";
++    p.audioCodec = info.audioCodec == "aac" ? "AAC" : "other";
++    p.ok = info.ok && info.seconds > 0.0;
++    if (! p.ok) p.error = "ffprobe could not read the file";
++    return p;
++}
+diff --git a/Io/SpoutSenderLinux.cpp b/Io/SpoutSenderLinux.cpp
+new file mode 100644
+index 0000000..75ca95d
+--- /dev/null
++++ b/Io/SpoutSenderLinux.cpp
+@@ -0,0 +1,15 @@
++// Spout gibt es nur unter Windows (geteilte DirectX-Texturen).
++
++#include "SpoutSender.h"
++
++namespace fhvis
++{
++    struct SpoutSender::Impl {};
++    SpoutSender::SpoutSender() = default;
++    SpoutSender::~SpoutSender() = default;
++    bool SpoutSender::send (unsigned int, unsigned int, int, int, const juce::String&)   { lastError = "Spout is only available on Windows"; return false; }
++    void SpoutSender::stop() {}
++    bool SpoutSender::isActive() const   { return false; }
++    SpoutSender::Probe SpoutSender::probe (const juce::String&)   { Probe p; p.error = "Spout is only available on Windows"; return p; }
++    juce::StringArray SpoutSender::listSenders()   { return {}; }
++}
+diff --git a/Source/Plugin.cpp b/Source/Plugin.cpp
+index a3b149f..715454b 100644
+--- a/Source/Plugin.cpp
++++ b/Source/Plugin.cpp
+@@ -294,9 +294,14 @@ namespace fhvis
+         Array<File> list;
+         const int e = Engine::sceneIndex (id);
+         if (e >= 0 && Engine::sceneManifest (e).directory.isDirectory())
+-            list.addArray (Engine::sceneManifest (e).directory.getChildFile ("presets").findChildFiles (File::findFiles, false, "*.json"));
++        {
++            list = Engine::sceneManifest (e).directory.getChildFile ("presets").findChildFiles (File::findFiles, false, "*.json");
++            list.sort();   // Linux liefert Dateien in beliebiger Reihenfolge
++        }
+         const auto user = SceneStore::defaultRoot().getParentDirectory().getChildFile ("Presets").getChildFile (id);
+-        list.addArray (user.findChildFiles (File::findFiles, false, "*.json"));
++        auto own = user.findChildFiles (File::findFiles, false, "*.json");
++        own.sort();
++        list.addArray (own);
+         return list;
+     }
+ 
+diff --git a/Source/VisualHost.cpp b/Source/VisualHost.cpp
+index c23804c..6eb196c 100644
+--- a/Source/VisualHost.cpp
++++ b/Source/VisualHost.cpp
+@@ -1,8 +1,10 @@
+-#ifndef NOMINMAX
+- #define NOMINMAX
++#ifdef _WIN32
++ #ifndef NOMINMAX
++  #define NOMINMAX
++ #endif
++ #include <windows.h>
++ #include <dwmapi.h>
+ #endif
+-#include <windows.h>
+-#include <dwmapi.h>
+ #include "VisualHost.h"
+ #include "GlContext.h"
+ #include "SpoutSender.h"
+@@ -12,7 +14,9 @@
+ #include <deque>
+ #include <condition_variable>
+ 
+-#pragma comment (lib, "dwmapi.lib")
++#ifdef _WIN32
++ #pragma comment (lib, "dwmapi.lib")
++#endif
+ 
+ namespace fhvis
+ {
+@@ -155,6 +159,7 @@ namespace fhvis
+     };
+ 
+     //==================================================================================================================
++   #ifdef _WIN32
+     namespace
+     {
+         LRESULT CALLBACK surfaceProc (HWND h, UINT msg, WPARAM w, LPARAM l)
+@@ -222,9 +227,6 @@ namespace fhvis
+         live = isShowing() && getWidth() > 0;
+     }
+ 
+-    void GlSurface::visibilityChanged()        { live = isShowing() && getWidth() > 0; }
+-    void GlSurface::parentHierarchyChanged()   { live = isShowing() && getWidth() > 0; resized(); }
+-
+     juce::Point<int> GlSurface::getPixelSize() const
+     {
+         RECT rc {};
+@@ -233,6 +235,76 @@ namespace fhvis
+         return { pxW.load(), pxH.load() };
+     }
+ 
++   #else
++    /** Linux: der Render-Thread liefert fertige Bilder, gezeichnet wird wie jede andere Komponente. So geht es unter X11,
++        XWayland und in jedem Host ohne eigenes Unterfenster. */
++    class FrameView : public juce::Component
++    {
++    public:
++        FrameView()   { setOpaque (true); setInterceptsMouseClicks (false, false); }
++
++        void setFrame (const juce::Image& next)
++        {
++            {
++                std::lock_guard<std::mutex> l (lock);
++                image = next;
++            }
++            if (! pending.exchange (true))
++                juce::MessageManager::callAsync ([sp = SafePointer<FrameView> (this)]
++                {
++                    if (sp != nullptr) { sp->pending = false; sp->repaint(); }
++                });
++        }
++
++        void paint (juce::Graphics& g) override
++        {
++            juce::Image current;
++            {
++                std::lock_guard<std::mutex> l (lock);
++                current = image;
++            }
++            g.fillAll (juce::Colours::black);
++            if (current.isValid())
++                g.drawImage (current, getLocalBounds().toFloat(), juce::RectanglePlacement::centred);
++        }
++
++    private:
++        std::mutex lock;
++        juce::Image image;
++        std::atomic<bool> pending { false };
++    };
++
++    GlSurface::GlSurface (VisualHost& h) : host (h)
++    {
++        setOpaque (true);
++        auto* view = new FrameView();
++        embed.reset (view);
++        dc = view;
++        addAndMakeVisible (*embed);
++        host.addSurface (this);
++    }
++
++    GlSurface::~GlSurface()
++    {
++        live = false;
++        host.removeSurface (this);
++        embed.reset();
++    }
++
++    void GlSurface::resized()
++    {
++        embed->setBounds (getLocalBounds());
++        pxW = std::max (1, getWidth());
++        pxH = std::max (1, getHeight());
++        live = isShowing() && getWidth() > 0;
++    }
++
++    juce::Point<int> GlSurface::getPixelSize() const   { return { pxW.load(), pxH.load() }; }
++   #endif
++
++    void GlSurface::visibilityChanged()        { live = isShowing() && getWidth() > 0; }
++    void GlSurface::parentHierarchyChanged()   { live = isShowing() && getWidth() > 0; resized(); }
++
+     //==================================================================================================================
+     VisualHost::VisualHost (juce::AudioProcessorValueTreeState& p, AudioTap& t)
+         : juce::Thread ("FH Visuals render"), params (p), tapIn (t)
+@@ -485,6 +557,7 @@ namespace fhvis
+     void VisualHost::presentSurfaces()
+     {
+         std::lock_guard<std::mutex> l (surfaceLock);
++       #ifdef _WIN32
+         for (auto* s : surfaces)
+         {
+             if (! s->isLive() || s->getDC() == nullptr)
+@@ -497,6 +570,30 @@ namespace fhvis
+             GlContext::swapBuffers (s->getDC());
+         }
+         glContext->makeCurrent();
++       #else
++        juce::Image frame;   // ein Bild für alle Flächen
++        for (auto* s : surfaces)
++        {
++            if (! s->isLive() || s->getDC() == nullptr)
++                continue;
++            if (! frame.isValid())
++            {
++                static thread_local std::vector<uint8_t> px;
++                const int w = engine->outputWidth(), h = engine->outputHeight();
++                if (! engine->readPixels (px) || px.size() < (size_t) w * (size_t) h * 4)
++                    return;
++                frame = juce::Image (juce::Image::ARGB, w, h, false, juce::SoftwareImageType());
++                const juce::Image::BitmapData bits (frame, juce::Image::BitmapData::writeOnly);
++                for (int y = 0; y < h; ++y)
++                {
++                    auto* dst = bits.getLinePointer (y);
++                    std::memcpy (dst, px.data() + (size_t) y * (size_t) w * 4, (size_t) w * 4);
++                    for (int x = 0; x < w; ++x) dst[x * 4 + 3] = 255;
++                }
++            }
++            static_cast<FrameView*> (s->getDC())->setFrame (frame);
++        }
++       #endif
+     }
+ 
+     void VisualHost::run()
+@@ -546,8 +643,12 @@ namespace fhvis
+                 std::lock_guard<std::mutex> l (surfaceLock);
+                 for (auto* s : surfaces) anySurface |= s->isLive();
+             }
++           #ifdef _WIN32
+             if (anySurface)
+                 DwmFlush();
++           #else
++            juce::ignoreUnused (anySurface);
++           #endif
+             const double now = juce::Time::getMillisecondCounterHiRes() / 1000.0;
+             nextFrame = std::max (nextFrame + interval, now - interval);
+ 
+diff --git a/Source/VisualsEditor.cpp b/Source/VisualsEditor.cpp
+index acd58bf..32bffb9 100644
+--- a/Source/VisualsEditor.cpp
++++ b/Source/VisualsEditor.cpp
+@@ -168,6 +168,9 @@ namespace fhvis
+         }
+ 
+         spoutButton.setButtonText (pb::tr ("ui.spout"));
++       #ifndef _WIN32
++        spoutButton.setEnabled (false);   // Spout gibt es nur unter Windows
++       #endif
+         spoutButton.setClickingTogglesState (true);
+         spoutButton.setToggleState (host.isSpoutOn(), dontSendNotification);
+         spoutButton.onClick = [this]
+diff --git a/Tests/PluginTest.cpp b/Tests/PluginTest.cpp
+index f47be5a..75e24c7 100644
+--- a/Tests/PluginTest.cpp
++++ b/Tests/PluginTest.cpp
+@@ -559,6 +559,7 @@ int main()
+         check (vl > 3.0 && fhvis::gl::errorCount() == before, "Bild-Szene mit Video: Bild nicht leer (" + String (vl, 1) + ")");
+         e.media().clearImage();
+ 
++       #ifdef _WIN32
+         // Spout
+         {
+             SpoutSender sp;
+@@ -577,6 +578,7 @@ int main()
+             sp.stop();
+             check (! SpoutSender::listSenders().contains ("FH Visuals Test"), "Spout: abgemeldet");
+         }
++       #endif
+         e.shutdown();
+     }
+     ctx.destroy();
+diff --git a/kit/FhPro.cpp b/kit/FhPro.cpp
+index 6969df1..56d0718 100644
+--- a/kit/FhPro.cpp
++++ b/kit/FhPro.cpp
+@@ -94,10 +94,10 @@ namespace pb::pro
+             t.dark = false;
+             t.bgTop = Colour (0xfffafafb);   t.bgBottom = Colour (0xffeceef1);
+             t.text = Colour (0xff202327);    t.muted = Colour (0xff50565e);     t.faint = Colour (0xff666c75);
+-            t.line = ink (0.09f);            t.line2 = ink (0.16f);             t.grid = ink (0.055f);     t.grid2 = ink (0.11f);
+-            t.ctrl = ink (0.05f);            t.ctrlHi = Colours::white;         t.track = ink (0.10f);
++            t.line = pro::ink (0.09f);            t.line2 = pro::ink (0.16f);             t.grid = pro::ink (0.055f);     t.grid2 = pro::ink (0.11f);
++            t.ctrl = pro::ink (0.05f);            t.ctrlHi = Colours::white;         t.track = pro::ink (0.10f);
+             t.capHi = Colours::white;        t.capLo = Colour (0xffdadde2);     t.capEdge = Colour (0xffb9bec5);
+-            t.capRing = ink (0.06f);         t.groove = Colour (0xff202327);    t.tick = ink (0.20f);
++            t.capRing = pro::ink (0.06f);         t.groove = Colour (0xff202327);    t.tick = pro::ink (0.20f);
+             t.ink = Colours::white;          t.panel = white (0.75f);
+             t.footBg = white (0.55f);
+             t.chipBg = Colours::white;       t.glowBase = Colour (0xffeceef1);
+diff --git a/kit/FhScopeLink.h b/kit/FhScopeLink.h
+index 3e456f7..1ed5120 100644
+--- a/kit/FhScopeLink.h
++++ b/kit/FhScopeLink.h
+@@ -92,6 +92,13 @@
+ #include <cmath>
+ #include <random>
+ #include <chrono>
++
++#if defined (__linux__)
++ #include <cstdio>
++ #include <fcntl.h>
++ #include <sys/mman.h>
++ #include <unistd.h>
++#endif
+ #include <cstdlib>
+ #include <cstddef>
+ 
+@@ -274,10 +281,45 @@ namespace fh::scopelink
+             return (uint64_t) std::chrono::duration_cast<std::chrono::milliseconds> (
+                        std::chrono::steady_clock::now().time_since_epoch()).count();
+         }
++       #if defined (__linux__)
++        inline uint32_t processId() noexcept  { return (uint32_t) ::getpid(); }
++
++        /** Linux: POSIX shared memory of this user (/dev/shm), new memory is zero-filled. nullptr = not available. */
++        inline void* mapShared (const char* name, size_t bytes) noexcept
++        {
++            char path[96];
++            std::snprintf (path, sizeof (path), "/%s-%u", name, (unsigned) ::getuid());
++            const int fd = ::shm_open (path, O_RDWR | O_CREAT | O_CLOEXEC, 0600);
++            if (fd < 0)
++                return nullptr;
++            void* p = MAP_FAILED;
++            if (::ftruncate (fd, (off_t) bytes) == 0)
++                p = ::mmap (nullptr, bytes, PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);
++            ::close (fd);
++            return p == MAP_FAILED ? nullptr : p;
++        }
++       #else
+         inline uint32_t processId() noexcept  { return 1; }
++       #endif
+         inline uint8_t* block() noexcept
+         {
+-            static uint8_t* const base = static_cast<uint8_t*> (std::calloc (1, (size_t) kTotalBytes));
++            static uint8_t* const base = []() -> uint8_t*
++            {
++               #if defined (__linux__)
++                if (auto* p = static_cast<uint8_t*> (mapShared ("FaderhausScopeLink_v1", (size_t) kTotalBytes)))
++                {
++                    auto* dir = reinterpret_cast<Directory*> (p);
++                    if (dir->magic == 0)
++                    {
++                        dir->version = kVersion; dir->slotCount = kMaxSlots; dir->ringSize = kRingSize;
++                        dir->headerBytes = kHeaderBytes; dir->sampleBytes = sizeof (BeamSample); dir->slotStride = kSlotStride;
++                        reinterpret_cast<std::atomic<uint32_t>*> (&dir->magic)->store (kMagic, std::memory_order_release);
++                    }
++                    return p;
++                }
++               #endif
++                return static_cast<uint8_t*> (std::calloc (1, (size_t) kTotalBytes));
++            }();
+             return base;
+         }
+        #endif

@@ -1,0 +1,94 @@
+vocal-denoise	FH Vocal Denoise	Faderhaus-vst/fh-vocal-denoise	v1.2.1	{"vst3": {"asset": "FHVocalDenoise.vst3.zip", "bundle": "FH Vocal Denoise.vst3", "oldBundles": ["Vocal Denoise.vst3", "PB Vocal Denoise.vst3"]}}
+vocal-limiter	FH Vocal Limiter	Faderhaus-vst/fh-vocal-limiter	v1.2.1	{"vst3": {"asset": "FHVocalLimiter.vst3.zip", "bundle": "FH Vocal Limiter.vst3", "oldBundles": ["Vocal Limiter.vst3", "PB Vocal Limiter.vst3"]}}
+microwave	FH Microwave	Faderhaus-vst/fh-microwave	v1.2.0	{"standalone": {"asset": "FHMicrowave-Standalone.zip", "folder": "FH Microwave", "exe": "FH Microwave.exe"}, "vst3": {"asset": "FHMicrowave.vst3.zip", "bundle": "FH Microwave.vst3", "oldBundles": ["Microwave.vst3"]}}
+shufflefx	FH ShuffleFX	Faderhaus-vst/fh-shufflefx	v0.4.0	{"standalone": {"asset": "FHShuffleFX-Standalone.zip", "folder": "FH ShuffleFX", "exe": "FH ShuffleFX.exe"}, "vst3": {"asset": "FHShuffleFX.vst3.zip", "bundle": "FH ShuffleFX.vst3", "oldBundles": ["ShuffleFX.vst3"]}}
+fh-hype-fx	FH Hype FX	Faderhaus-vst/fh-hype-fx	v0.1.0	{"vst3": {"asset": "FHHypeFX.vst3.zip", "bundle": "FH Hype FX.vst3"}}
+hummingbird	Critter Band	Faderhaus-vst/critter-band	v1.2.0	{"standalone": {"asset": "CritterBand-Standalone.zip", "folder": "Critter Band", "exe": "Critter Band.exe", "oldInstalls": ["Hummingbird/Hummingbird.exe"]}}
+vocal-compressor	FH Vocal Compressor	Faderhaus-vst/fh-vocal-compressor	v1.1.1	{"vst3": {"asset": "FHVocalCompressor.vst3.zip", "bundle": "FH Vocal Compressor.vst3", "oldBundles": ["Vocal Compressor.vst3", "PB Vocal Compressor.vst3"]}}
+noise-gate	FH Vocal Gate	Faderhaus-vst/fh-vocal-gate	v1.1.1	{"vst3": {"asset": "FHVocalGate.vst3.zip", "bundle": "FH Vocal Gate.vst3", "oldBundles": ["Noise Gate.vst3", "PB Vocal Gate.vst3", "PB Noise Gate.vst3"]}}
+pb-gain	FH Gain	Faderhaus-vst/fh-gain	v1.2.0	{"vst3": {"asset": "FHGain.vst3.zip", "bundle": "FH Gain.vst3", "oldBundles": ["PB Gain.vst3"]}}
+pb-stereo	FH Stereo	Faderhaus-vst/fh-stereo	v1.1.0	{"vst3": {"asset": "FHStereo.vst3.zip", "bundle": "FH Stereo.vst3", "oldBundles": ["PB Stereo.vst3"]}}
+pb-haas	FH Haas	Faderhaus-vst/fh-haas	v1.1.0	{"vst3": {"asset": "FHHaas.vst3.zip", "bundle": "FH Haas.vst3", "oldBundles": ["PB Haas.vst3"]}}
+pb-channel-mixer	FH Channel Mixer	Faderhaus-vst/fh-channel-mixer	v1.1.0	{"vst3": {"asset": "FHChannelMixer.vst3.zip", "bundle": "FH Channel Mixer.vst3", "oldBundles": ["PB Channel Mixer.vst3"]}}
+pb-filter	FH Filter	Faderhaus-vst/fh-filter	v1.1.0	{"vst3": {"asset": "FHFilter.vst3.zip", "bundle": "FH Filter.vst3", "oldBundles": ["PB Filter.vst3"]}}
+pb-eq	FH EQ	Faderhaus-vst/fh-eq	v1.1.0	{"vst3": {"asset": "FHEQ.vst3.zip", "bundle": "FH EQ.vst3", "oldBundles": ["PB EQ.vst3"]}}
+pb-chorus	FH Chorus	Faderhaus-vst/fh-chorus	v1.1.0	{"vst3": {"asset": "FHChorus.vst3.zip", "bundle": "FH Chorus.vst3", "oldBundles": ["PB Chorus.vst3"]}}
+pb-delay	FH Delay	Faderhaus-vst/fh-delay	v1.1.0	{"vst3": {"asset": "FHDelay.vst3.zip", "bundle": "FH Delay.vst3", "oldBundles": ["PB Delay.vst3"]}}
+pb-dual-delay	FH Dual Delay	Faderhaus-vst/fh-dual-delay	v1.1.0	{"vst3": {"asset": "FHDualDelay.vst3.zip", "bundle": "FH Dual Delay.vst3", "oldBundles": ["PB Dual Delay.vst3"]}}
+pb-ensemble	FH Ensemble	Faderhaus-vst/fh-ensemble	v1.1.0	{"vst3": {"asset": "FHEnsemble.vst3.zip", "bundle": "FH Ensemble.vst3", "oldBundles": ["PB Ensemble.vst3"]}}
+pb-flanger	FH Flanger	Faderhaus-vst/fh-flanger	v1.1.0	{"vst3": {"asset": "FHFlanger.vst3.zip", "bundle": "FH Flanger.vst3", "oldBundles": ["PB Flanger.vst3"]}}
+pb-frequency-shifter	FH Frequency Shifter	Faderhaus-vst/fh-frequency-shifter	v1.1.0	{"vst3": {"asset": "FHFrequencyShifter.vst3.zip", "bundle": "FH Frequency Shifter.vst3", "oldBundles": ["PB Frequency Shifter.vst3"]}}
+pb-phaser	FH Phaser	Faderhaus-vst/fh-phaser	v1.1.0	{"vst3": {"asset": "FHPhaser.vst3.zip", "bundle": "FH Phaser.vst3", "oldBundles": ["PB Phaser.vst3"]}}
+pb-pitch-shifter	FH Pitch Shifter	Faderhaus-vst/fh-pitch-shifter	v1.3.0	{"vst3": {"asset": "FHPitchShifter.vst3.zip", "bundle": "FH Pitch Shifter.vst3", "oldBundles": ["PB Pitch Shifter.vst3"]}}
+pb-reverb	FH Reverb	Faderhaus-vst/fh-reverb	v1.1.0	{"vst3": {"asset": "FHReverb.vst3.zip", "bundle": "FH Reverb.vst3", "oldBundles": ["PB Reverb.vst3"]}}
+pb-reverser	FH Reverser	Faderhaus-vst/fh-reverser	v1.1.0	{"vst3": {"asset": "FHReverser.vst3.zip", "bundle": "FH Reverser.vst3", "oldBundles": ["PB Reverser.vst3"]}}
+pb-ring-mod	FH Ring Mod	Faderhaus-vst/fh-ring-mod	v1.1.0	{"vst3": {"asset": "FHRingMod.vst3.zip", "bundle": "FH Ring Mod.vst3", "oldBundles": ["PB Ring Mod.vst3"]}}
+pb-tape-stop	FH Tape Stop	Faderhaus-vst/fh-tape-stop	v1.1.0	{"vst3": {"asset": "FHTapeStop.vst3.zip", "bundle": "FH Tape Stop.vst3", "oldBundles": ["PB Tape Stop.vst3"]}}
+pb-trance-gate	FH Trance Gate	Faderhaus-vst/fh-trance-gate	v1.1.0	{"vst3": {"asset": "FHTranceGate.vst3.zip", "bundle": "FH Trance Gate.vst3", "oldBundles": ["PB Trance Gate.vst3"]}}
+pb-bass-control	FH Bass Control	Faderhaus-vst/fh-bass-control	v0.1.0	{"vst3": {"asset": "FHBassControl.vst3.zip", "bundle": "FH Bass Control.vst3", "oldBundles": ["PB Bass Control.vst3"]}}
+pb-low-end	FH Low End	Faderhaus-vst/fh-low-end	v0.1.1	{"vst3": {"asset": "FHLowEnd.vst3.zip", "bundle": "FH Low End.vst3", "oldBundles": ["PB Low End.vst3"]}}
+pb-tape	FH Tape	Faderhaus-vst/fh-tape	v0.1.0	{"vst3": {"asset": "FHTape.vst3.zip", "bundle": "FH Tape.vst3", "oldBundles": ["PB Tape.vst3"]}}
+pb-vintage-comp	FH Vintage Comp	Faderhaus-vst/fh-vintage-comp	v0.1.0	{"vst3": {"asset": "FHVintageComp.vst3.zip", "bundle": "FH Vintage Comp.vst3", "oldBundles": ["PB Vintage Comp.vst3"]}}
+pb-vintage-eq	FH Vintage EQ	Faderhaus-vst/fh-vintage-eq	v0.1.0	{"vst3": {"asset": "FHVintageEQ.vst3.zip", "bundle": "FH Vintage EQ.vst3", "oldBundles": ["PB Vintage EQ.vst3"]}}
+pb-vintage-limiter	FH Vintage Limiter	Faderhaus-vst/fh-vintage-limiter	v0.1.0	{"vst3": {"asset": "FHVintageLimiter.vst3.zip", "bundle": "FH Vintage Limiter.vst3", "oldBundles": ["PB Vintage Limiter.vst3"]}}
+pb-leveler	FH Leveler	Faderhaus-vst/fh-leveler	v1.1.0	{"vst3": {"asset": "FHLeveler.vst3.zip", "bundle": "FH Leveler.vst3", "oldBundles": ["PB Leveler.vst3"]}}
+pb-compressor	FH Compressor	Faderhaus-vst/fh-compressor	v1.1.0	{"vst3": {"asset": "FHCompressor.vst3.zip", "bundle": "FH Compressor.vst3", "oldBundles": ["PB Compressor.vst3"]}}
+pb-dynamics	FH Dynamics	Faderhaus-vst/fh-dynamics	v1.0.0	{"vst3": {"asset": "FHDynamics.vst3.zip", "bundle": "FH Dynamics.vst3", "oldBundles": ["PB Dynamics.vst3"]}}
+pb-gate	FH Gate	Faderhaus-vst/fh-gate	v1.0.0	{"vst3": {"asset": "FHGate.vst3.zip", "bundle": "FH Gate.vst3", "oldBundles": ["PB Gate.vst3"]}}
+pb-limiter	FH Limiter	Faderhaus-vst/fh-limiter	v1.0.0	{"vst3": {"asset": "FHLimiter.vst3.zip", "bundle": "FH Limiter.vst3", "oldBundles": ["PB Limiter.vst3"]}}
+pb-transient-shaper	FH Transient Shaper	Faderhaus-vst/fh-transient-shaper	v1.0.0	{"vst3": {"asset": "FHTransientShaper.vst3.zip", "bundle": "FH Transient Shaper.vst3", "oldBundles": ["PB Transient Shaper.vst3"]}}
+pb-kick-duck	FH Kick Duck	Faderhaus-vst/fh-kick-duck	v0.2.2	{"vst3": {"asset": "FHKickDuck.vst3.zip", "bundle": "FH Kick Duck.vst3", "oldBundles": ["PB Kick Duck.vst3"]}}
+pb-comb-filter	FH Comb Filter	Faderhaus-vst/fh-comb-filter	v1.1.0	{"vst3": {"asset": "FHCombFilter.vst3.zip", "bundle": "FH Comb Filter.vst3", "oldBundles": ["PB Comb Filter.vst3"]}}
+pb-ladder-filter	FH Ladder Filter	Faderhaus-vst/fh-ladder-filter	v1.1.0	{"vst3": {"asset": "FHLadderFilter.vst3.zip", "bundle": "FH Ladder Filter.vst3", "oldBundles": ["PB Ladder Filter.vst3"]}}
+pb-nonlinear-filter	FH Nonlinear Filter	Faderhaus-vst/fh-nonlinear-filter	v1.0.0	{"vst3": {"asset": "FHNonlinearFilter.vst3.zip", "bundle": "FH Nonlinear Filter.vst3", "oldBundles": ["PB Nonlinear Filter.vst3"]}}
+pb-formant-filter	FH Formant Filter	Faderhaus-vst/fh-formant-filter	v1.0.0	{"vst3": {"asset": "FHFormantFilter.vst3.zip", "bundle": "FH Formant Filter.vst3", "oldBundles": ["PB Formant Filter.vst3"]}}
+pb-resonator	FH Resonator	Faderhaus-vst/fh-resonator	v1.0.0	{"vst3": {"asset": "FHResonator.vst3.zip", "bundle": "FH Resonator.vst3", "oldBundles": ["PB Resonator.vst3"]}}
+pb-bitcrush	FH Bitcrush	Faderhaus-vst/fh-bitcrush	v1.1.0	{"vst3": {"asset": "FHBitcrush.vst3.zip", "bundle": "FH Bitcrush.vst3", "oldBundles": ["PB Bitcrush.vst3"]}}
+pb-distortion	FH Distortion	Faderhaus-vst/fh-distortion	v1.1.0	{"vst3": {"asset": "FHDistortion.vst3.zip", "bundle": "FH Distortion.vst3", "oldBundles": ["PB Distortion.vst3"]}}
+pb-phase-distortion	FH Phase Distortion	Faderhaus-vst/fh-phase-distortion	v1.0.0	{"vst3": {"asset": "FHPhaseDistortion.vst3.zip", "bundle": "FH Phase Distortion.vst3", "oldBundles": ["PB Phase Distortion.vst3"]}}
+pb-shaper	FH Shaper	Faderhaus-vst/fh-shaper	v1.0.0	{"vst3": {"asset": "FHShaper.vst3.zip", "bundle": "FH Shaper.vst3", "oldBundles": ["PB Shaper.vst3"]}}
+pb-saturation	FH Saturation	Faderhaus-vst/fh-saturation	v1.0.0	{"vst3": {"asset": "FHSaturation.vst3.zip", "bundle": "FH Saturation.vst3", "oldBundles": ["PB Saturation.vst3"]}}
+pb-clipper	FH Clipper	Faderhaus-vst/fh-clipper	v1.0.0	{"vst3": {"asset": "FHClipper.vst3.zip", "bundle": "FH Clipper.vst3", "oldBundles": ["PB Clipper.vst3"]}}
+pb-unlimiter	FH Unlimiter	Faderhaus-vst/fh-unlimiter	v0.1.0	{"vst3": {"asset": "FHUnlimiter.vst3.zip", "bundle": "FH Unlimiter.vst3", "oldBundles": ["PB Unlimiter.vst3"]}}
+pb-vinyl	FH Vinyl	Faderhaus-vst/fh-vinyl	v0.1.1	{"vst3": {"asset": "FHVinyl.vst3.zip", "bundle": "FH Vinyl.vst3", "oldBundles": ["PB Vinyl.vst3"]}}
+pb-vinyl-2	FH Vinyl 2	Faderhaus-vst/fh-vinyl-2	v0.1.1	{"vst3": {"asset": "FHVinyl2.vst3.zip", "bundle": "FH Vinyl 2.vst3", "oldBundles": ["PB Vinyl 2.vst3"]}}
+pb-boom	FH Boom	Faderhaus-vst/fh-boom	v0.1.0	{"vst3": {"asset": "FHBoom.vst3.zip", "bundle": "FH Boom.vst3", "oldBundles": ["PB Boom.vst3"]}}
+pb-heirloom	FH Heirloom	Faderhaus-vst/fh-heirloom	v0.1.0	{"vst3": {"asset": "FHHeirloom.vst3.zip", "bundle": "FH Heirloom.vst3", "oldBundles": ["PB Heirloom.vst3"]}}
+pb-split	FH Split	Faderhaus-vst/fh-split	v0.1.1	{"vst3": {"asset": "FHSplit.vst3.zip", "bundle": "FH Split.vst3", "oldBundles": ["PB Split.vst3"]}}
+pb-clarity	FH Clarity	Faderhaus-vst/fh-clarity	v0.1.1	{"vst3": {"asset": "FHClarity.vst3.zip", "bundle": "FH Clarity.vst3", "oldBundles": ["PB Clarity.vst3"]}}
+pb-compressor-2	FH Compressor 2	Faderhaus-vst/fh-compressor-2	v0.1.1	{"vst3": {"asset": "FHCompressor2.vst3.zip", "bundle": "FH Compressor 2.vst3", "oldBundles": ["PB Compressor 2.vst3"]}}
+pb-de-esser	FH De-Esser	Faderhaus-vst/fh-de-esser	v0.1.2	{"vst3": {"asset": "FHDe-Esser.vst3.zip", "bundle": "FH De-Esser.vst3", "oldBundles": ["PB De-Esser.vst3"]}}
+pb-gate-2	FH Gate 2	Faderhaus-vst/fh-gate-2	v0.1.1	{"vst3": {"asset": "FHGate2.vst3.zip", "bundle": "FH Gate 2.vst3", "oldBundles": ["PB Gate 2.vst3"]}}
+pb-limiter-2	FH Limiter 2	Faderhaus-vst/fh-limiter-2	v0.1.1	{"vst3": {"asset": "FHLimiter2.vst3.zip", "bundle": "FH Limiter 2.vst3", "oldBundles": ["PB Limiter 2.vst3"]}}
+pb-maximizer	FH Maximizer	Faderhaus-vst/fh-maximizer	v0.1.2	{"vst3": {"asset": "FHMaximizer.vst3.zip", "bundle": "FH Maximizer.vst3", "oldBundles": ["PB Maximizer.vst3"]}}
+pb-multiband	FH Multiband	Faderhaus-vst/fh-multiband	v0.1.2	{"vst3": {"asset": "FHMultiband.vst3.zip", "bundle": "FH Multiband.vst3", "oldBundles": ["PB Multiband.vst3"]}}
+pb-spectral	FH Spectral	Faderhaus-vst/fh-spectral	v0.1.2	{"vst3": {"asset": "FHSpectral.vst3.zip", "bundle": "FH Spectral.vst3", "oldBundles": ["PB Spectral.vst3"]}}
+pb-stabilizer	FH Stabilizer	Faderhaus-vst/fh-stabilizer	v0.1.1	{"vst3": {"asset": "FHStabilizer.vst3.zip", "bundle": "FH Stabilizer.vst3", "oldBundles": ["PB Stabilizer.vst3"]}}
+pb-eq-2	FH EQ 2	Faderhaus-vst/fh-eq-2	v1.1.2	{"vst3": {"asset": "FHEQ2.vst3.zip", "bundle": "FH EQ 2.vst3", "oldBundles": ["PB EQ 2.vst3"]}}
+pb-filter-2	FH Filter 2	Faderhaus-vst/fh-filter-2	v0.1.1	{"vst3": {"asset": "FHFilter2.vst3.zip", "bundle": "FH Filter 2.vst3", "oldBundles": ["PB Filter 2.vst3"]}}
+pb-match-eq	FH Match EQ	Faderhaus-vst/fh-match-eq	v0.1.2	{"vst3": {"asset": "FHMatchEQ.vst3.zip", "bundle": "FH Match EQ.vst3", "oldBundles": ["PB Match EQ.vst3"]}}
+pb-stem-eq	FH Stem EQ	Faderhaus-vst/fh-stem-eq	v0.1.2	{"vst3": {"asset": "FHStemEQ.vst3.zip", "bundle": "FH Stem EQ.vst3", "oldBundles": ["PB Stem EQ.vst3"]}}
+pb-delay-2	FH Delay 2	Faderhaus-vst/fh-delay-2	v1.1.1	{"vst3": {"asset": "FHDelay2.vst3.zip", "bundle": "FH Delay 2.vst3", "oldBundles": ["PB Delay 2.vst3"]}}
+pb-reverb-2	FH Reverb 2	Faderhaus-vst/fh-reverb-2	v1.1.1	{"vst3": {"asset": "FHReverb2.vst3.zip", "bundle": "FH Reverb 2.vst3", "oldBundles": ["PB Reverb 2.vst3"]}}
+pb-space	FH Reverb 3D	Faderhaus-vst/fh-reverb-3d	v0.1.1	{"vst3": {"asset": "FHReverb3D.vst3.zip", "bundle": "FH Reverb 3D.vst3", "oldBundles": ["PB Reverb 3D.vst3", "PB Space.vst3"]}}
+pb-stereo-2	FH Stereo 2	Faderhaus-vst/fh-stereo-2	v0.1.1	{"vst3": {"asset": "FHStereo2.vst3.zip", "bundle": "FH Stereo 2.vst3", "oldBundles": ["PB Stereo 2.vst3"]}}
+pb-saturation-2	FH Saturation 2	Faderhaus-vst/fh-saturation-2	v1.1.1	{"vst3": {"asset": "FHSaturation2.vst3.zip", "bundle": "FH Saturation 2.vst3", "oldBundles": ["PB Saturation 2.vst3"]}}
+pb-transient-shaper-2	FH Transient Shaper 2	Faderhaus-vst/fh-transient-shaper-2	v0.1.1	{"vst3": {"asset": "FHTransientShaper2.vst3.zip", "bundle": "FH Transient Shaper 2.vst3", "oldBundles": ["PB Transient Shaper 2.vst3"]}}
+pb-rebalance	FH Rebalance	Faderhaus-vst/fh-rebalance	v0.1.1	{"vst3": {"asset": "FHRebalance.vst3.zip", "bundle": "FH Rebalance.vst3", "oldBundles": ["PB Rebalance.vst3"]}}
+pb-tune	FH Tune	Faderhaus-vst/fh-tune	v0.1.1	{"vst3": {"asset": "FHTune.vst3.zip", "bundle": "FH Tune.vst3", "oldBundles": ["PB Tune.vst3"]}}
+pb-transcribe	FH Transcribe	Faderhaus-vst/fh-transcribe	v0.1.1	{"vst3": {"asset": "FHTranscribe.vst3.zip", "bundle": "FH Transcribe.vst3"}}
+pb-bass-control-2	FH Bass Control 2	Faderhaus-vst/fh-bass-control-2	v0.1.2	{"vst3": {"asset": "FHBassControl2.vst3.zip", "bundle": "FH Bass Control 2.vst3", "oldBundles": ["PB Bass Control 2.vst3"]}}
+pb-clipper-2	FH Clipper 2	Faderhaus-vst/fh-clipper-2	v0.1.1	{"vst3": {"asset": "FHClipper2.vst3.zip", "bundle": "FH Clipper 2.vst3", "oldBundles": ["PB Clipper 2.vst3"]}}
+pb-vocal-strip	FH Vocal Strip	Faderhaus-vst/fh-vocal-strip	v1.0.1	{"vst3": {"asset": "FHVocalStrip.vst3.zip", "bundle": "FH Vocal Strip.vst3", "oldBundles": ["PB Vocal Strip.vst3"]}}
+pb-mixer	FH Mixer	Faderhaus-vst/fh-mixer	v0.2.1	{"vst3": {"asset": "FHMixer.vst3.zip", "bundle": "FH Mixer.vst3", "oldBundles": ["PB Mixer.vst3"]}}
+pb-master	FH Master	Faderhaus-vst/fh-master	v0.2.1	{"vst3": {"asset": "FHMaster.vst3.zip", "bundle": "FH Master.vst3", "oldBundles": ["PB Master.vst3"]}}
+pb-reverb-3d	FH Reverb 4D	Faderhaus-vst/fh-reverb-4d	v1.5.0	{"vst3": {"asset": "FHReverb4D.vst3.zip", "bundle": "FH Reverb 4D.vst3", "oldBundles": ["PB Reverb 4D.vst3"]}}
+pb-key-finder	FH Key Finder	Faderhaus-vst/fh-key-finder	v0.1.1	{"vst3": {"asset": "FHKeyFinder.vst3.zip", "bundle": "FH Key Finder.vst3", "oldBundles": ["PB Key Finder.vst3"]}}
+pb-vocoder	FH Vocoder	Faderhaus-vst/fh-vocoder	v0.1.0	{"vst3": {"asset": "FHVocoder.vst3.zip", "bundle": "FH Vocoder.vst3", "oldBundles": ["PB Vocoder.vst3"]}}
+pb-talk-box	FH Talk Box	Faderhaus-vst/fh-talk-box	v0.1.0	{"vst3": {"asset": "FHTalkBox.vst3.zip", "bundle": "FH Talk Box.vst3", "oldBundles": ["PB Talk Box.vst3"]}}
+pb-harmonizer	FH Harmonizer	Faderhaus-vst/fh-harmonizer	v0.1.0	{"vst3": {"asset": "FHHarmonizer.vst3.zip", "bundle": "FH Harmonizer.vst3", "oldBundles": ["PB Harmonizer.vst3"]}}
+pb-voice-changer	FH Voice Changer	Faderhaus-vst/fh-voice-changer	v0.1.0	{"vst3": {"asset": "FHVoiceChanger.vst3.zip", "bundle": "FH Voice Changer.vst3", "oldBundles": ["PB Voice Changer.vst3"]}}
+pb-vocal-chopper	FH Vocal Chopper	Faderhaus-vst/fh-vocal-chopper	v0.1.0	{"vst3": {"asset": "FHVocalChopper.vst3.zip", "bundle": "FH Vocal Chopper.vst3", "oldBundles": ["PB Vocal Chopper.vst3"]}}
+pb-viewer	FH Viewer	Faderhaus-vst/fh-viewer	v0.1.1	{"vst3": {"asset": "FHViewer.vst3.zip", "bundle": "FH Viewer.vst3", "oldBundles": ["PB Viewer.vst3"]}}
+pb-oscilloscope	FH Oscilloscope	Faderhaus-vst/fh-oscilloscope	v0.1.0	{"vst3": {"asset": "FHOscilloscope.vst3.zip", "bundle": "FH Oscilloscope.vst3", "oldBundles": ["PB Oscilloscope.vst3"]}}
+pb-visuals	FH Visuals	Faderhaus-vst/fh-visuals	v0.1.1	{"standalone": {"asset": "FHVisuals-Standalone.zip", "folder": "FH Visuals", "exe": "FH Visuals.exe"}, "vst3": {"asset": "FHVisuals.vst3.zip", "bundle": "FH Visuals.vst3"}}

@@ -1,0 +1,60 @@
+#!/usr/bin/env python3
+"""Signiert und packt ein gebautes Produkt wie im Release: package.py <products.tsv> <id> <Build-Ordner> <Ziel>
+VST3:       <Name>-Mac.vst3.zip mit <Bundle>.vst3/     Programme: <Name>-Standalone-Mac.zip bzw. <Name>-Mac.zip mit <Name>.app/
+Namen nach derselben Regel wie Platform::assetName in der App. Prüft Version, beide Architekturen und Signatur."""
+import json, os, plistlib, shutil, subprocess, sys, tempfile
+
+listing, pid, build, target = sys.argv[1:5]
+row = next(l.rstrip('\n').split('\t') for l in open(listing, encoding='utf8') if l.startswith(pid + '\t'))
+version, parts = row[3].lstrip('v'), json.loads(row[4])
+sign_id = os.environ.get('SIGN_ID') or '-'
+
+def asset(name):
+    for ending in ('.vst3.zip', '.zip', '.exe'):
+        if name.lower().endswith(ending):
+            return name[:-len(ending)] + '-Mac' + ('.zip' if ending == '.exe' else ending)
+
+def find(bundle):
+    for folder, dirs, _ in os.walk(build):
+        if '_artefacts' in folder and bundle in dirs:
+            return os.path.join(folder, bundle)
+        dirs[:] = [d for d in dirs if not d.endswith(('.vst3', '.app', '.component'))]
+
+def sign(path):
+    command = ['codesign', '--force', '--sign', sign_id]
+    if sign_id != '-':
+        command += ['--timestamp', '--options', 'runtime']
+        if path.endswith('.app'):   # Mikrofon; fremde Plugins laden (FH Split, FH Mixer als Programm, Vocal Chain)
+            command += ['--entitlements', os.path.join(os.path.dirname(os.path.abspath(__file__)), 'app.entitlements')]
+    subprocess.run(command + [path], check=True)
+    subprocess.run(['codesign', '--verify', '--strict', '--verbose=2', path], check=True)
+
+os.makedirs(os.path.join(target, pid), exist_ok=True)
+problems = []
+for kind, part in parts.items():
+    bundle = part['bundle'] if kind == 'vst3' else part['exe'][:-4] + '.app'
+    source = find(bundle)
+    if source is None:
+        problems.append(f'{bundle} fehlt'); continue
+    with tempfile.TemporaryDirectory() as tmp:
+        copy = os.path.join(tmp, bundle)
+        shutil.copytree(source, copy, symlinks=True)
+        info = plistlib.load(open(os.path.join(copy, 'Contents/Info.plist'), 'rb'))
+        binary = os.path.join(copy, 'Contents/MacOS', info['CFBundleExecutable'])
+        if info['CFBundleExecutable'] != os.path.splitext(bundle)[0]:
+            problems.append(f'{bundle}: Programmdatei heisst {info["CFBundleExecutable"]}')
+        if info.get('CFBundleShortVersionString') != version:
+            problems.append(f'{bundle}: Version {info.get("CFBundleShortVersionString")} statt {version}')
+        archs = subprocess.run(['lipo', '-archs', binary], check=True, capture_output=True, text=True).stdout.split()
+        if sorted(archs) != ['arm64', 'x86_64']:
+            problems.append(f'{bundle}: nur {archs}')
+        subprocess.run(['strip', '-x', binary], check=True)
+        sign(copy)
+        zipped = os.path.join(target, pid, asset(part['asset']))
+        if os.path.exists(zipped):
+            os.remove(zipped)
+        subprocess.run(['ditto', '-c', '-k', '--norsrc', '--keepParent', copy, zipped], check=True)
+        print(os.path.basename(zipped), os.path.getsize(zipped) // 1024, 'KB', archs)
+if problems:
+    print('; '.join(problems))
+sys.exit(1 if problems else 0)

@@ -1,0 +1,183 @@
+diff --git a/Source/Generator.h b/Source/Generator.h
+index 9a5ca99..7aa0409 100644
+--- a/Source/Generator.h
++++ b/Source/Generator.h
+@@ -52,7 +52,8 @@ namespace scope
+         void collectGarbage();
+ 
+         /** Audio-Thread: schreibt n Strahl-Samples nach left/right (überschreibt). */
+-        void process (float* left, float* right, int n, const Settings&, const Transport&, const Modulation& = {});
++        void process (float* left, float* right, int n, const Settings&, const Transport&, const Modulation&);
++        void process (float* left, float* right, int n, const Settings& s, const Transport& t)   { process (left, right, n, s, t, Modulation()); }
+ 
+         /** Projektion eines Punkts mit den Winkeln (für Tests und Vorschau). */
+         static void project (const Vec3&, float angleX, float angleY, float perspective, float& outX, float& outY);
+diff --git a/Source/Phosphor.cpp b/Source/Phosphor.cpp
+index a54b8f9..8b73978 100644
+--- a/Source/Phosphor.cpp
++++ b/Source/Phosphor.cpp
+@@ -5,7 +5,7 @@
+ namespace scope
+ {
+     using namespace juce;
+-    namespace link = fh::scopelink;
++    namespace scopeLink = fh::scopelink;
+ 
+     void phosphorColours (int phosphor, float trace[3], float glow[3])
+     {
+@@ -39,7 +39,7 @@ namespace scope
+         p.sampleRate = (float) sampleRate;
+         p.intensity = jlimit (0.0f, 1.0f, look.intensity);
+         p.focus = jlimit (0.0f, 1.0f, look.focus);
+-        p.beamSigma = link::beamSigmaForFocus (p.focus);
++        p.beamSigma = scopeLink::beamSigmaForFocus (p.focus);
+         p.persistence = jlimit (0.002f, 10.0f, look.persistence);
+         p.graticule = jlimit (0.0f, 1.0f, look.graticule);
+         phosphorColours (look.phosphor, p.traceRgb, p.glowRgb);
+@@ -84,7 +84,7 @@ namespace scope
+     void PhosphorCpu::decay (float dt, const DisplayParams& p)
+     {
+         const float ds = std::exp (-dt / std::max (p.persistence, 1.0e-3f));
+-        const float df = std::exp (-dt / link::kFlashSeconds);
++        const float df = std::exp (-dt / scopeLink::kFlashSeconds);
+         // Energie begrenzt: altes Licht staut sich nicht zu einer hellen Fläche auf
+         for (auto& v : slow)  v = std::min (v * ds, kMaxLight);
+         for (auto& v : flash) v = std::min (v * df, kMaxLight);
+@@ -129,8 +129,8 @@ namespace scope
+         const float k = grat.getWidth() * 0.5f;
+         const float cx = grat.getCentreX(), cy = grat.getCentreY();
+         const float sigmaPx = std::max (0.45f, p.beamSigma * k);
+-        const float eSlow = link::sampleEnergy (p, p.persistence);
+-        const float eFlash = link::sampleEnergy (p, link::kFlashSeconds);
++        const float eSlow = scopeLink::sampleEnergy (p, p.persistence);
++        const float eFlash = scopeLink::sampleEnergy (p, scopeLink::kFlashSeconds);
+         forEachSegment (s, n, p.smooth != 0, history, historyCount,
+                         [&] (float ax, float ay, float bx, float by, float z)
+                         {
+diff --git a/Source/ScopeGl.cpp b/Source/ScopeGl.cpp
+index df4d1c1..c2bd148 100644
+--- a/Source/ScopeGl.cpp
++++ b/Source/ScopeGl.cpp
+@@ -2,7 +2,7 @@
+ 
+ using namespace juce;
+ using namespace juce::gl;
+-namespace link = fh::scopelink;
++namespace scopeLink = fh::scopelink;
+ 
+ namespace
+ {
+@@ -191,8 +191,8 @@ struct CrtScreen::Gl
+     GLuint glowFbo[2] {}, glowTex[2] {};
+     int w = 0, h = 0;
+     std::vector<float> verts;
+-    std::vector<link::BeamSample> samples;
+-    link::BeamSample history[scope::historySize] {};
++    std::vector<scopeLink::BeamSample> samples;
++    scopeLink::BeamSample history[scope::historySize] {};
+     int historyCount = 0;
+     uint64_t cursor = 0;
+     bool primed = false;
+@@ -423,8 +423,8 @@ void CrtScreen::renderOpenGL()
+     const float cx = grat.getCentreX(), cy = grat.getCentreY();
+     const float sigmaPx = jmax (0.45f, params.beamSigma * k);
+     const float sigmaX = sigmaPx / k;
+-    const float eSlow = link::sampleEnergy (params, params.persistence);
+-    const float eFlash = link::sampleEnergy (params, link::kFlashSeconds);
++    const float eSlow = scopeLink::sampleEnergy (params, params.persistence);
++    const float eFlash = scopeLink::sampleEnergy (params, scopeLink::kFlashSeconds);
+ 
+     // neue Strahlpunkte (beim ersten Bild nur die letzte Zehntelsekunde)
+     auto& ring = processor.beamRing();
+@@ -458,7 +458,7 @@ void CrtScreen::renderOpenGL()
+     glEnable (GL_BLEND);
+     glBlendFunc (GL_ZERO, GL_SRC_COLOR);
+     G.decay->use();
+-    G.decay->setUniform ("uDecay", std::exp (-dt / jmax (params.persistence, 1.0e-3f)), std::exp (-dt / link::kFlashSeconds));
++    G.decay->setUniform ("uDecay", std::exp (-dt / jmax (params.persistence, 1.0e-3f)), std::exp (-dt / scopeLink::kFlashSeconds));
+     glBindVertexArray (G.emptyVao);
+     glDrawArrays (GL_TRIANGLES, 0, 3);
+ 
+diff --git a/kit/FhPro.cpp b/kit/FhPro.cpp
+index 7346d2d..b76d1ab 100644
+--- a/kit/FhPro.cpp
++++ b/kit/FhPro.cpp
+@@ -94,10 +94,10 @@ namespace pb::pro
+             t.dark = false;
+             t.bgTop = Colour (0xfffafafb);   t.bgBottom = Colour (0xffeceef1);
+             t.text = Colour (0xff202327);    t.muted = Colour (0xff50565e);     t.faint = Colour (0xff666c75);
+-            t.line = ink (0.09f);            t.line2 = ink (0.16f);             t.grid = ink (0.055f);     t.grid2 = ink (0.11f);
+-            t.ctrl = ink (0.05f);            t.ctrlHi = Colours::white;         t.track = ink (0.10f);
++            t.line = pro::ink (0.09f);            t.line2 = pro::ink (0.16f);             t.grid = pro::ink (0.055f);     t.grid2 = pro::ink (0.11f);
++            t.ctrl = pro::ink (0.05f);            t.ctrlHi = Colours::white;         t.track = pro::ink (0.10f);
+             t.capHi = Colours::white;        t.capLo = Colour (0xffdadde2);     t.capEdge = Colour (0xffb9bec5);
+-            t.capRing = ink (0.06f);         t.groove = Colour (0xff202327);    t.tick = ink (0.20f);
++            t.capRing = pro::ink (0.06f);         t.groove = Colour (0xff202327);    t.tick = pro::ink (0.20f);
+             t.ink = Colours::white;          t.panel = white (0.75f);
+             t.footBg = white (0.55f);
+             t.chipBg = Colours::white;       t.glowBase = Colour (0xffeceef1);
+diff --git a/kit/FhScopeLink.h b/kit/FhScopeLink.h
+index 7a004a9..2adc9f8 100644
+--- a/kit/FhScopeLink.h
++++ b/kit/FhScopeLink.h
+@@ -101,6 +101,13 @@
+ #include <cmath>
+ #include <random>
+ #include <chrono>
++
++#if defined (__linux__)
++ #include <cstdio>
++ #include <fcntl.h>
++ #include <sys/mman.h>
++ #include <unistd.h>
++#endif
+ #include <cstdlib>
+ #include <cstddef>
+ 
+@@ -284,10 +291,45 @@ namespace fh::scopelink
+             return (uint64_t) std::chrono::duration_cast<std::chrono::milliseconds> (
+                        std::chrono::steady_clock::now().time_since_epoch()).count();
+         }
++       #if defined (__linux__)
++        inline uint32_t processId() noexcept  { return (uint32_t) ::getpid(); }
++
++        /** Linux: POSIX shared memory of this user (/dev/shm), new memory is zero-filled. nullptr = not available. */
++        inline void* mapShared (const char* name, size_t bytes) noexcept
++        {
++            char path[96];
++            std::snprintf (path, sizeof (path), "/%s-%u", name, (unsigned) ::getuid());
++            const int fd = ::shm_open (path, O_RDWR | O_CREAT | O_CLOEXEC, 0600);
++            if (fd < 0)
++                return nullptr;
++            void* p = MAP_FAILED;
++            if (::ftruncate (fd, (off_t) bytes) == 0)
++                p = ::mmap (nullptr, bytes, PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);
++            ::close (fd);
++            return p == MAP_FAILED ? nullptr : p;
++        }
++       #else
+         inline uint32_t processId() noexcept  { return 1; }
++       #endif
+         inline uint8_t* block() noexcept
+         {
+-            static uint8_t* const base = static_cast<uint8_t*> (std::calloc (1, (size_t) kTotalBytes));
++            static uint8_t* const base = []() -> uint8_t*
++            {
++               #if defined (__linux__)
++                if (auto* p = static_cast<uint8_t*> (mapShared ("FaderhausScopeLink_v1", (size_t) kTotalBytes)))
++                {
++                    auto* dir = reinterpret_cast<Directory*> (p);
++                    if (dir->magic == 0)
++                    {
++                        dir->version = kVersion; dir->slotCount = kMaxSlots; dir->ringSize = kRingSize;
++                        dir->headerBytes = kHeaderBytes; dir->sampleBytes = sizeof (BeamSample); dir->slotStride = kSlotStride;
++                        reinterpret_cast<std::atomic<uint32_t>*> (&dir->magic)->store (kMagic, std::memory_order_release);
++                    }
++                    return p;
++                }
++               #endif
++                return static_cast<uint8_t*> (std::calloc (1, (size_t) kTotalBytes));
++            }();
+             return base;
+         }
+        #endif

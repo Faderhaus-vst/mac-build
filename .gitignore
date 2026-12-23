@@ -1,0 +1,5 @@
+build/
+.vs/
+*.user
+/Faderhaus.exe
+dist/

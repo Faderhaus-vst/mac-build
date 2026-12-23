@@ -1,0 +1,101 @@
+diff --git a/Source/Plugin.cpp b/Source/Plugin.cpp
+index c75ebb7..c929c26 100644
+--- a/Source/Plugin.cpp
++++ b/Source/Plugin.cpp
+@@ -300,8 +300,8 @@ namespace transcribe
+     void TranscribeProcessor::finishRecording()
+     {
+         // the audio thread no longer writes (state idle); samples [0, written) are complete
+-        const auto end = jmin<long long> (written.load (std::memory_order_acquire), (long long) allocatedChunks.load() * chunkSize);
+-        const auto first = jlimit<long long> (0, end, recordTrim.load());
++        const auto end = std::min<long long> (written.load (std::memory_order_acquire), (long long) allocatedChunks.load() * chunkSize);
++        const auto first = std::max<long long> (0, std::min<long long> (end, recordTrim.load()));
+         const auto total = (int) (end - first);
+         if (total < (int) (0.2 * rate))
+             return;   // too short to be meant
+diff --git a/Source/Session.cpp b/Source/Session.cpp
+index f28f529..d758b4b 100644
+--- a/Source/Session.cpp
++++ b/Source/Session.cpp
+@@ -118,7 +118,7 @@ namespace transcribe
+             return false;
+         }
+ 
+-        const auto length = (int) jmin<int64> (reader->lengthInSamples, (int64) (maxSeconds * reader->sampleRate));
++        const auto length = (int) std::min<int64> (reader->lengthInSamples, (int64) (maxSeconds * reader->sampleRate));
+         AudioBuffer<float> buffer ((int) jmax (1u, reader->numChannels), length);
+         reader->read (&buffer, 0, length, 0, true, true);
+ 
+diff --git a/Source/Ui/ProEditor.h b/Source/Ui/ProEditor.h
+index 7407236..03e9430 100644
+--- a/Source/Ui/ProEditor.h
++++ b/Source/Ui/ProEditor.h
+@@ -678,8 +678,7 @@ namespace transcribe
+ 
+     //==============================================================================
+     class ProEditor : public pro::Editor,
+-                      public juce::FileDragAndDropTarget,
+-                      private juce::ChangeListener
++                      public juce::FileDragAndDropTarget
+     {
+     public:
+         explicit ProEditor (TranscribeProcessor& p)
+@@ -742,7 +741,7 @@ namespace transcribe
+             for (auto* d : { &key, &scale, &quantize })
+                 d->setFontSize (13.5f);
+ 
+-            proc.session.addChangeListener (this);
++            proc.session.addChangeListener (&sessionListener);
+             setHintKey ("hint.prism");
+             if (juce::SystemStats::getEnvironmentVariable ("PB_DEMO_VIEW", {}) == "edit")
+                 showEdit (true);
+@@ -751,7 +750,7 @@ namespace transcribe
+             tick();
+         }
+ 
+-        ~ProEditor() override   { proc.session.removeChangeListener (this); }
++        ~ProEditor() override   { proc.session.removeChangeListener (&sessionListener); }
+ 
+         bool isInterestedInFileDrag (const juce::StringArray& files) override
+         {
+@@ -830,7 +829,14 @@ namespace transcribe
+         }
+ 
+     private:
+-        void changeListenerCallback (juce::ChangeBroadcaster*) override
++        struct SessionListener final : public juce::ChangeListener
++        {
++            explicit SessionListener (ProEditor& e) : editor (e) {}
++            void changeListenerCallback (juce::ChangeBroadcaster*) override   { editor.sessionChanged(); }
++            ProEditor& editor;
++        };
++
++        void sessionChanged()
+         {
+             updateKeys();
+             clip.repaint();
+@@ -929,5 +935,6 @@ namespace transcribe
+         NoteRange range;
+         std::unique_ptr<juce::FileChooser> chooser;
+         juce::String lastKeys;
++        SessionListener sessionListener { *this };
+     };
+ }
+diff --git a/kit/FhPro.cpp b/kit/FhPro.cpp
+index 0e46d13..ba5bdb4 100644
+--- a/kit/FhPro.cpp
++++ b/kit/FhPro.cpp
+@@ -94,10 +94,10 @@ namespace pb::pro
+             t.dark = false;
+             t.bgTop = Colour (0xfffafafb);   t.bgBottom = Colour (0xffeceef1);
+             t.text = Colour (0xff202327);    t.muted = Colour (0xff50565e);     t.faint = Colour (0xff666c75);
+-            t.line = ink (0.09f);            t.line2 = ink (0.16f);             t.grid = ink (0.055f);     t.grid2 = ink (0.11f);
+-            t.ctrl = ink (0.05f);            t.ctrlHi = Colours::white;         t.track = ink (0.10f);
++            t.line = pro::ink (0.09f);            t.line2 = pro::ink (0.16f);             t.grid = pro::ink (0.055f);     t.grid2 = pro::ink (0.11f);
++            t.ctrl = pro::ink (0.05f);            t.ctrlHi = Colours::white;         t.track = pro::ink (0.10f);
+             t.capHi = Colours::white;        t.capLo = Colour (0xffdadde2);     t.capEdge = Colour (0xffb9bec5);
+-            t.capRing = ink (0.06f);         t.groove = Colour (0xff202327);    t.tick = ink (0.20f);
++            t.capRing = pro::ink (0.06f);         t.groove = Colour (0xff202327);    t.tick = pro::ink (0.20f);
+             t.ink = Colours::white;          t.panel = white (0.75f);
+             t.footBg = white (0.55f);
+             t.chipBg = Colours::white;       t.glowBase = Colour (0xffeceef1);

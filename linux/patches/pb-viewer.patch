@@ -1,0 +1,1158 @@
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index b356e28..3b1e003 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -20,6 +20,11 @@ set(VIEWER_CORE Source/AudioTap.cpp Source/Loudness.cpp Source/Waveform.cpp Sour
+ set(VIEWER_RENDER Source/Fonts.cpp Source/Themes.cpp Source/Scene.cpp Source/SceneRenderer.cpp Source/GlOffscreen.cpp Source/PreviewRenderer.cpp
+     Source/Mp4Writer.cpp Source/VideoExporter.cpp Source/ScopeTap.cpp Source/ScopeRenderer.cpp Source/VisualsBridge.cpp)
+ 
++# Linux: Video über das ffmpeg des Systems statt Media Foundation
++if(NOT WIN32)
++    list(TRANSFORM VIEWER_RENDER REPLACE "Source/Mp4Writer.cpp" "Source/Mp4WriterLinux.cpp")
++endif()
++
+ pb_add_plugin(PbViewer
+     NAME        "FH Viewer"
+     CODE        Vwer
+@@ -51,6 +56,9 @@ set_target_properties(PbViewerFonts PROPERTIES POSITION_INDEPENDENT_CODE TRUE)
+ target_link_libraries(PbViewer PRIVATE juce::juce_opengl PbViewerFonts)
+ target_include_directories(PbViewer PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/Shaders)
+ target_link_libraries(PbViewerTest PRIVATE juce::juce_graphics)
++if(NOT WIN32)
++    target_link_libraries(PbViewer PRIVATE EGL)
++endif()
+ 
+ # Prüfung am ganzen Plugin (wie das Editor-Bild gegen den Plugin-Code gelinkt): Durchlauf bitgenau, später Video
+ add_executable(PbViewerPluginTest Tests/PluginTest.cpp)
+diff --git a/Shaders/ScopeShaders.h b/Shaders/ScopeShaders.h
+new file mode 100644
+index 0000000..c501e26
+--- /dev/null
++++ b/Shaders/ScopeShaders.h
+@@ -0,0 +1,145 @@
++#pragma once
++
++// FH Viewer: Shader für das nachgezeichnete Oszilloskop-Bild (FH Scope Link, kit/FhScopeLink.h). GLSL 1.20.
++
++namespace shaders
++{
++    // Strahl-Segment: Gauß-Linie in geschlossener Form (wie segmentLight() im Header, erf angenähert).
++    // aLocal = (t entlang, d quer, L Länge) in x-Einheiten, aEnergy = (Nachleuchten, frische Spur).
++    inline const char* scopeBeamVertex = R"(
++#version 120
++attribute vec2 aPos;
++attribute vec3 aLocal;
++attribute vec2 aEnergy;
++varying vec3 vLocal;
++varying vec2 vEnergy;
++void main()
++{
++    vLocal = aLocal;
++    vEnergy = aEnergy;
++    gl_Position = vec4 (aPos, 0.0, 1.0);
++}
++)";
++
++    inline const char* scopeBeamFragment = R"(
++#version 120
++varying vec3 vLocal;
++varying vec2 vEnergy;
++uniform float uSigma;
++float erfApprox (float x)
++{
++    float s = sign (x);
++    x = abs (x);
++    float t = 1.0 / (1.0 + 0.3275911 * x);
++    float y = 1.0 - (((((1.061405429 * t - 1.453152027) * t) + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t * exp (-x * x);
++    return s * y;
++}
++void main()
++{
++    float t = vLocal.x;
++    float d = vLocal.y;
++    float L = max (vLocal.z, 0.000001);
++    float s = uSigma;
++    float along = erfApprox ((L - t) * 0.70710678 / s) + erfApprox (t * 0.70710678 / s);
++    float e = exp (-d * d / (2.0 * s * s)) * along / (2.0 * max (L, s)) * (0.004 / s);
++    gl_FragColor = vec4 (vEnergy.x * e, vEnergy.y * e, 0.0, 1.0);
++}
++)";
++
++    // Vollflächig eine Farbe (Abklingen: multiplikativ geblendet).
++    inline const char* scopeFlatVertex = R"(
++#version 120
++attribute vec2 aPos;
++attribute vec3 aLocal;
++varying vec2 vUv;
++void main()
++{
++    vUv = aLocal.xy;
++    gl_Position = vec4 (aPos, 0.0, 1.0);
++}
++)";
++
++    inline const char* scopeFlatFragment = R"(
++#version 120
++uniform vec4 uColour;
++void main()
++{
++    gl_FragColor = uColour;
++}
++)";
++
++    // Glow: getrennter Gauß (erst waagrecht, dann senkrecht) in zwei Stufen. R = schmaler Gauß des begrenzten
++    // Linienlichts L, G = breiterer Hof von L^3 (nur um helle Stellen: langsamer Strahl, Kreuzungen).
++    // uFromAccum = 1: Quelle ist der Leuchtpuffer (R Nachleuchten, G aktuelles Bild), sonst das Zwischenbild.
++    inline const char* scopeBlurFragment = R"(
++#version 120
++varying vec2 vUv;
++uniform sampler2D uTex;
++uniform vec2 uStep;
++uniform float uSigma;
++uniform float uSigmaWide;
++uniform float uFromAccum;
++float tone (float v) { v *= 0.6; return v / (1.0 + v); }
++vec2 lightAt (vec2 uv)
++{
++    vec2 a = texture2D (uTex, uv).rg;
++    if (uFromAccum > 0.5)
++    {
++        float l = min (1.0, 0.55 * tone (a.r) + tone (a.g));
++        return vec2 (l, l * l * l);
++    }
++    return a;
++}
++void main()
++{
++    vec2 sum = vec2 (0.0);
++    vec2 wsum = vec2 (0.0);
++    for (int i = -40; i <= 40; ++i)
++    {
++        float x = float (i);
++        float inside = step (abs (x), 3.0 * uSigmaWide + 0.5);
++        vec2 w = vec2 (exp (-x * x / (2.0 * uSigma * uSigma)), exp (-x * x / (2.0 * uSigmaWide * uSigmaWide))) * inside;
++        sum += w * lightAt (vUv + uStep * x);
++        wsum += w;
++    }
++    gl_FragColor = vec4 (sum / wsum, 0.0, 1.0);
++}
++)";
++
++    // Anzeige: weiches Knie (tone), aktuelles Bild voll, älteres Nachleuchten gedämpft, weißer Kern, Glow aus
++    // schmalem Gauß und breiterem Hof um helle Stellen, Raster 10 x 8.
++    inline const char* scopeShowFragment = R"(
++#version 120
++varying vec2 vUv;
++uniform sampler2D uTex;
++uniform sampler2D uGlowTex;
++uniform vec3 uGlow;
++uniform vec3 uTrace;
++uniform float uGraticule;
++uniform float uAlpha;
++uniform float uHalo;
++float tone (float v) { v *= 0.6; return v / (1.0 + v); }
++void main()
++{
++    vec2 a = texture2D (uTex, vUv).rg;
++    float slow = tone (a.r);
++    float flash = tone (a.g);
++    // Kontrastkurve gegen dicke Linien (die Ränder des Strahls bleiben dunkel)
++    float core = pow (slow, 1.3);
++    float coreF = pow (flash, 1.3);
++    float light = min (1.0, 0.55 * slow + flash);
++    float white = smoothstep (0.45, 1.0, light);
++    vec2 halo = texture2D (uGlowTex, vUv).rg;
++    vec3 fresh = mix (uGlow, uTrace, 0.35);
++    vec3 c = uGlow * 0.55 * core + fresh * coreF + uGlow * uHalo * (0.8 * halo.r + 2.2 * halo.g) + vec3 (0.6 * white * white);
++
++    // Raster: Bild zeigt x -1.1..1.1 und y -1.1..1.1 (y in Rasterhöhen), Linien alle 0.2 / 0.25
++    vec2 p = (vUv * 2.0 - 1.0) * 1.1;
++    vec2 g = vec2 (p.x / 0.2, p.y / 0.25);
++    vec2 line = abs (fract (g + 0.5) - 0.5) / fwidth (g);
++    float grid = (1.0 - min (min (line.x, line.y), 1.0)) * step (abs (p.x), 1.004) * step (abs (p.y), 1.004);
++    c += uGlow * grid * 0.22 * min (1.0, 2.5 * uGraticule);
++    gl_FragColor = vec4 (c * uAlpha, 1.0);
++}
++)";
++}
+diff --git a/Shaders/ViewerShaders.h b/Shaders/ViewerShaders.h
+new file mode 100644
+index 0000000..7cd3c28
+--- /dev/null
++++ b/Shaders/ViewerShaders.h
+@@ -0,0 +1,110 @@
++#pragma once
++
++// FH Viewer: GLSL-Quelltexte (GLSL 1.20, läuft auf jedem Treiber mit OpenGL 2.1+ im Kompatibilitätsprofil).
++// Liegen außerhalb von Source/, weil der Übersetzungstest dort alle String-Literale prüft.
++
++namespace shaders
++{
++    // Geometrie: Position (Pixel oder Welt), Farbe, uv. uv = 0 -> volle Deckkraft; |uv| bis 1 -> weicher Rand
++    // (Leuchtpunkte, weiche Linien). uSoftPow formt den Abfall, uInvert kehrt ihn um (Vignette).
++    inline const char* geometryVertex = R"(
++#version 120
++attribute vec3 aPos;
++attribute vec4 aCol;
++attribute vec2 aUv;
++uniform mat4 uMvp;
++varying vec4 vCol;
++varying vec2 vUv;
++void main()
++{
++    vCol = aCol;
++    vUv = aUv;
++    gl_Position = uMvp * vec4 (aPos, 1.0);
++}
++)";
++
++    inline const char* geometryFragment = R"(
++#version 120
++varying vec4 vCol;
++varying vec2 vUv;
++uniform float uSoftPow;
++void main()
++{
++    float d = length (vUv);
++    float f = pow (clamp (1.0 - d, 0.0, 1.0), uSoftPow);
++    gl_FragColor = vec4 (vCol.rgb, vCol.a * f);
++}
++)";
++
++    // Bild (Hintergrund, Text): vormultipliziertes Alpha, uTint multipliziert.
++    inline const char* textureVertex = R"(
++#version 120
++attribute vec3 aPos;
++attribute vec4 aCol;
++attribute vec2 aUv;
++uniform mat4 uMvp;
++varying vec2 vUv;
++void main()
++{
++    vUv = aUv;
++    gl_Position = uMvp * vec4 (aPos, 1.0);
++}
++)";
++
++    inline const char* textureFragment = R"(
++#version 120
++varying vec2 vUv;
++uniform sampler2D uTex;
++uniform vec4 uTint;
++void main()
++{
++    gl_FragColor = texture2D (uTex, vUv) * uTint;
++}
++)";
++
++    // Tunnel: Vollbild, uv in Bildkoordinaten (-aspect..aspect, -1..1). Ringe laufen mit der Zeit auf die Kamera zu,
++    // Speichen nach dem Spektrum (16 Werte über den Umfang), Farben aus dem Verlauf (uC0 leise .. uC2 laut).
++    inline const char* tunnelFragment = R"(
++#version 120
++varying vec4 vCol;
++varying vec2 vUv;
++uniform float uTime;
++uniform float uLow;
++uniform float uMid;
++uniform float uHigh;
++uniform float uKick;
++uniform float uIntensity;
++uniform vec3 uC0;
++uniform vec3 uC1;
++uniform vec3 uC2;
++uniform float uSpec[16];
++void main()
++{
++    vec2 p = vUv;
++    float r = length (p);
++    float a = atan (p.y, p.x);
++    float depth = 0.42 / max (r, 0.015);
++    float z = depth + uTime;
++
++    float ringPos = fract (z * 0.9);
++    float ring = smoothstep (0.0, 0.08, ringPos) * smoothstep (0.30 + 0.25 * uLow, 0.08, ringPos);
++
++    float u = (a / 6.2831853) + 0.5;
++    float fi = u * 16.0;
++    int i0 = int (mod (floor (fi), 16.0));
++    int i1 = int (mod (float (i0 + 1), 16.0));
++    float s = mix (uSpec[i0], uSpec[i1], fract (fi));
++
++    float spokes = pow (0.5 + 0.5 * cos (a * 12.0 + z * 1.7), 6.0);
++    float grid = max (ring * (0.35 + 1.4 * s), spokes * (0.12 + 0.6 * uMid));
++
++    vec3 base = mix (uC0, uC1, clamp (s * 1.3, 0.0, 1.0));
++    vec3 col = mix (base, uC2, clamp (ring * uHigh * 1.4 + uKick * 0.5, 0.0, 1.0));
++
++    float fog = smoothstep (0.0, 0.55, r);
++    float core = exp (-r * 7.0) * (0.25 + 0.9 * uLow);
++    vec3 c = col * grid * fog * (0.45 + 0.9 * uIntensity) + mix (uC1, uC2, uKick) * core;
++    gl_FragColor = vec4 (c, 1.0);
++}
++)";
++}
+diff --git a/Source/EglContext.h b/Source/EglContext.h
+new file mode 100644
+index 0000000..4cb450d
+--- /dev/null
++++ b/Source/EglContext.h
+@@ -0,0 +1,98 @@
++#pragma once
++
++// OpenGL-Kontext ohne Fenster über EGL (Linux): Gegenstück zum unsichtbaren WGL-Fenster unter Windows.
++// Ein Kontext gehört dem Thread, der create() ruft. Gezeichnet wird nur in Framebuffer.
++
++#include <EGL/egl.h>
++#include <EGL/eglext.h>
++#include <cstring>
++
++#ifndef EGL_PLATFORM_SURFACELESS_MESA
++ #define EGL_PLATFORM_SURFACELESS_MESA 0x31DD
++#endif
++
++struct EglContext
++{
++    EGLDisplay display = EGL_NO_DISPLAY;
++    EGLContext context = EGL_NO_CONTEXT;
++    EGLSurface surface = EGL_NO_SURFACE;
++
++    struct Version { int major, minor; bool core; };
++
++    /** Erste Version der Liste, die der Treiber kann. nullptr = ok, sonst Fehlertext. */
++    const char* create (const Version* versions, int numVersions, bool debug = false)
++    {
++        destroy();
++        const char* error = "EGL is not available";
++
++        // 1. Anzeige des Desktops (die Grafikkarte, die er benutzt), 2. ohne Desktop (Mesa)
++        for (int attempt = 0; attempt < 2 && context == EGL_NO_CONTEXT; ++attempt)
++        {
++            EGLDisplay d = EGL_NO_DISPLAY;
++            if (attempt == 0)
++                d = eglGetDisplay (EGL_DEFAULT_DISPLAY);
++            else if (auto get = (PFNEGLGETPLATFORMDISPLAYEXTPROC) eglGetProcAddress ("eglGetPlatformDisplayEXT"))
++                d = get (EGL_PLATFORM_SURFACELESS_MESA, (void*) EGL_DEFAULT_DISPLAY, nullptr);
++
++            // eglTerminate gibt es hier nie: die Anzeige teilt sich der ganze Prozess (Host, andere Plugins)
++            if (d == EGL_NO_DISPLAY || ! eglInitialize (d, nullptr, nullptr) || ! eglBindAPI (EGL_OPENGL_API))
++                continue;
++
++            const EGLint wanted[] = { EGL_SURFACE_TYPE, EGL_PBUFFER_BIT, EGL_RENDERABLE_TYPE, EGL_OPENGL_BIT,
++                                      EGL_RED_SIZE, 8, EGL_GREEN_SIZE, 8, EGL_BLUE_SIZE, 8, EGL_NONE };
++            EGLConfig config {};
++            EGLint count = 0;
++            if (! eglChooseConfig (d, wanted, &config, 1, &count) || count < 1)
++            {
++                error = "No EGL configuration for OpenGL";
++                continue;
++            }
++
++            for (int i = 0; i < numVersions && context == EGL_NO_CONTEXT; ++i)
++            {
++                const EGLint attribs[] = { EGL_CONTEXT_MAJOR_VERSION, versions[i].major, EGL_CONTEXT_MINOR_VERSION, versions[i].minor,
++                                           EGL_CONTEXT_OPENGL_PROFILE_MASK, versions[i].core ? EGL_CONTEXT_OPENGL_CORE_PROFILE_BIT
++                                                                                             : EGL_CONTEXT_OPENGL_COMPATIBILITY_PROFILE_BIT,
++                                           EGL_CONTEXT_OPENGL_DEBUG, debug ? EGL_TRUE : EGL_FALSE, EGL_NONE };
++                context = eglCreateContext (d, config, EGL_NO_CONTEXT, attribs);
++            }
++            if (context == EGL_NO_CONTEXT)
++            {
++                error = "The graphics driver does not offer the required OpenGL version";
++                continue;
++            }
++
++            const EGLint size[] = { EGL_WIDTH, 16, EGL_HEIGHT, 16, EGL_NONE };
++            surface = eglCreatePbufferSurface (d, config, size);   // darf fehlen (surfaceless)
++            display = d;
++            if (! makeCurrent())
++            {
++                error = "eglMakeCurrent failed";
++                destroy();
++            }
++        }
++        return context != EGL_NO_CONTEXT ? nullptr : error;
++    }
++
++    bool isValid() const   { return context != EGL_NO_CONTEXT; }
++
++    bool makeCurrent() const
++    {
++        return context != EGL_NO_CONTEXT && eglBindAPI (EGL_OPENGL_API) && eglMakeCurrent (display, surface, surface, context);
++    }
++
++    void destroy()
++    {
++        if (context != EGL_NO_CONTEXT)
++        {
++            if (eglGetCurrentContext() == context)
++                eglMakeCurrent (display, EGL_NO_SURFACE, EGL_NO_SURFACE, EGL_NO_CONTEXT);
++            eglDestroyContext (display, context);
++        }
++        if (surface != EGL_NO_SURFACE)
++            eglDestroySurface (display, surface);
++        context = EGL_NO_CONTEXT;
++        surface = EGL_NO_SURFACE;
++        display = EGL_NO_DISPLAY;
++    }
++};
+diff --git a/Source/FfmpegProcess.h b/Source/FfmpegProcess.h
+new file mode 100644
+index 0000000..22d5e59
+--- /dev/null
++++ b/Source/FfmpegProcess.h
+@@ -0,0 +1,186 @@
++#pragma once
++
++// Linux: ffmpeg/ffprobe des Systems als Hilfsprogramm (Gegenstück zu Media Foundation unter Windows).
++// Rohdaten gehen über einen Socket statt einer Pipe: bricht ffmpeg ab, bekommt der Host kein SIGPIPE.
++
++#include <juce_core/juce_core.h>
++#include <cerrno>
++#include <fcntl.h>
++#include <string>
++#include <signal.h>
++#include <spawn.h>
++#include <sys/socket.h>
++#include <sys/wait.h>
++#include <unistd.h>
++#include <vector>
++
++extern char** environ;
++
++class FfmpegProcess
++{
++public:
++    enum class Direction { write, read };   // wir schreiben nach stdin bzw. lesen von stdout
++
++    ~FfmpegProcess()   { kill(); }
++
++    bool start (const juce::StringArray& args, Direction direction)
++    {
++        kill();
++        int fds[2];
++        if (socketpair (AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0, fds) != 0)
++            return false;
++
++        posix_spawn_file_actions_t actions;
++        posix_spawn_file_actions_init (&actions);
++        const bool toChild = direction == Direction::write;
++        posix_spawn_file_actions_adddup2 (&actions, fds[1], toChild ? 0 : 1);
++        posix_spawn_file_actions_addopen (&actions, toChild ? 1 : 0, "/dev/null", toChild ? O_WRONLY : O_RDONLY, 0);
++        posix_spawn_file_actions_addopen (&actions, 2, "/dev/null", O_WRONLY, 0);
++
++        std::vector<std::string> text;
++        for (auto& a : args) text.push_back (a.toStdString());
++        std::vector<char*> argv;
++        for (auto& t : text) argv.push_back (t.data());
++        argv.push_back (nullptr);
++
++        const int result = posix_spawnp (&pid, argv[0], &actions, nullptr, argv.data(), environ);
++        posix_spawn_file_actions_destroy (&actions);
++        ::close (fds[1]);
++        if (result != 0)
++        {
++            ::close (fds[0]);
++            pid = -1;
++            return false;
++        }
++        fd = fds[0];
++        return true;
++    }
++
++    bool isRunning() const   { return pid > 0; }
++
++    bool write (const void* data, size_t size)
++    {
++        auto* p = static_cast<const char*> (data);
++        while (size > 0 && fd >= 0)
++        {
++            const auto n = ::send (fd, p, size, MSG_NOSIGNAL);
++            if (n < 0 && errno == EINTR) continue;
++            if (n <= 0) return false;
++            p += n;
++            size -= (size_t) n;
++        }
++        return size == 0;
++    }
++
++    /** Liest genau size Bytes; false = Ende oder Fehler. */
++    bool read (void* data, size_t size)
++    {
++        auto* p = static_cast<char*> (data);
++        while (size > 0 && fd >= 0)
++        {
++            const auto n = ::recv (fd, p, size, 0);
++            if (n < 0 && errno == EINTR) continue;
++            if (n <= 0) return false;
++            p += n;
++            size -= (size_t) n;
++        }
++        return size == 0;
++    }
++
++    /** Eingabe schließen und auf das Ende warten. true = Exit-Code 0. */
++    bool finish()
++    {
++        closeFd();
++        if (pid <= 0) return false;
++        int status = 0;
++        while (waitpid (pid, &status, 0) < 0 && errno == EINTR) {}
++        pid = -1;
++        return WIFEXITED (status) && WEXITSTATUS (status) == 0;
++    }
++
++    void kill()
++    {
++        if (pid > 0) ::kill (pid, SIGKILL);
++        finish();
++    }
++
++    /** Von einem anderen Thread: laufendes read()/write() beenden (aufräumen macht danach kill()). */
++    void interrupt()   { if (fd >= 0) ::shutdown (fd, SHUT_RDWR); }
++
++    //==================================================================================================================
++    /** Ganze Ausgabe eines kurzen Aufrufs; leer = Programm fehlt oder Fehler. */
++    static juce::String output (const juce::StringArray& args)
++    {
++        FfmpegProcess p;
++        if (! p.start (args, Direction::read))
++            return {};
++        juce::MemoryOutputStream out;
++        char buffer[4096];
++        for (;;)
++        {
++            const auto n = ::recv (p.fd, buffer, sizeof (buffer), 0);
++            if (n < 0 && errno == EINTR) continue;
++            if (n <= 0) break;
++            out.write (buffer, (size_t) n);
++        }
++        return p.finish() ? out.toString() : juce::String();
++    }
++
++    static const char* missing()   { return "ffmpeg is not installed (install the package \"ffmpeg\")"; }
++
++    /** H.264-Encoder dieser ffmpeg-Fassung ("" = keiner). Einmal gefragt, dann gemerkt. */
++    static juce::String h264Encoder()
++    {
++        static const juce::String name = []
++        {
++            const auto list = output ({ "ffmpeg", "-hide_banner", "-encoders" });
++            for (auto* n : { "libx264", "libopenh264" })
++                if (list.contains (n)) return juce::String (n);
++            return juce::String();
++        }();
++        return name;
++    }
++
++    struct Info
++    {
++        bool ok = false, hasVideo = false, hasAudio = false;
++        int width = 0, height = 0;
++        double fps = 0.0, seconds = 0.0;
++        juce::String videoCodec, audioCodec;
++    };
++
++    static Info inspect (const juce::File& file)
++    {
++        Info info;
++        const auto json = juce::JSON::parse (output ({ "ffprobe", "-v", "error", "-of", "json", "-show_entries",
++                                                       "stream=codec_type,codec_name,width,height,avg_frame_rate:format=duration",
++                                                       "file:" + file.getFullPathName() }));
++        if (auto* streams = json["streams"].getArray())
++            for (auto& s : *streams)
++            {
++                if (s["codec_type"].toString() == "video" && ! info.hasVideo)
++                {
++                    info.hasVideo = true;
++                    info.width = (int) s["width"];
++                    info.height = (int) s["height"];
++                    info.videoCodec = s["codec_name"].toString();
++                    const auto rate = s["avg_frame_rate"].toString();
++                    const auto den = rate.fromFirstOccurrenceOf ("/", false, false).getDoubleValue();
++                    info.fps = den > 0.0 ? rate.getDoubleValue() / den : 0.0;
++                }
++                else if (s["codec_type"].toString() == "audio" && ! info.hasAudio)
++                {
++                    info.hasAudio = true;
++                    info.audioCodec = s["codec_name"].toString();
++                }
++            }
++        info.seconds = json["format"]["duration"].toString().getDoubleValue();
++        info.ok = info.hasVideo && info.width > 0 && info.height > 0;
++        return info;
++    }
++
++private:
++    pid_t pid = -1;
++    int fd = -1;
++    void closeFd()   { if (fd >= 0) { ::close (fd); fd = -1; } }
++};
+diff --git a/Source/Fonts.cpp b/Source/Fonts.cpp
+index 24293e3..993c9bf 100644
+--- a/Source/Fonts.cpp
++++ b/Source/Fonts.cpp
+@@ -59,6 +59,28 @@ namespace fonts
+         }
+     }
+ 
++    namespace
++    {
++       #ifndef _WIN32
++        /** Windows-Schriften gibt es unter Linux meist nicht: dann die ähnlichste eingebettete (Index in table), sonst -1.
++            Die Liste und ihre Reihenfolge bleiben gleich, damit Projekte und Presets überall dieselbe Wahl zeigen. */
++        int replacementFor (const juce::String& family)
++        {
++            static const auto installed = juce::Font::findAllTypefaceNames();
++            if (installed.contains (family))
++                return -1;
++            const char* const similar[][2] { { "Bahnschrift", "Oswald" }, { "Georgia", "Playfair Display" }, { "Impact", "Bebas Neue" },
++                                             { "Segoe Print", "Permanent Marker" }, { "Ink Free", "Permanent Marker" }, { "Consolas", "Space Grotesk" } };
++            for (auto& s : similar)
++                if (family == s[0])
++                    for (int i = 0; i < numFonts; ++i)
++                        if (juce::String (table[i].name) == s[1])
++                            return i;
++            return -1;
++        }
++       #endif
++    }
++
+     juce::StringArray names()
+     {
+         juce::StringArray n;
+@@ -70,6 +92,11 @@ namespace fonts
+     juce::Font make (int index, bool bold, float px, float trackingPercent)
+     {
+         index = juce::jlimit (0, numFonts - 1, index);
++       #ifndef _WIN32
++        if (table[index].family != nullptr)
++            if (const int other = replacementFor (table[index].family); other >= 0)
++                index = other;
++       #endif
+         const auto& e = table[index];
+         juce::Font f = pb::pro::font (px, bold ? pb::pro::Weight::bold : pb::pro::Weight::regular);
+         if (e.resource != nullptr)
+diff --git a/Source/GlOffscreen.cpp b/Source/GlOffscreen.cpp
+index 43feb06..69caf7b 100644
+--- a/Source/GlOffscreen.cpp
++++ b/Source/GlOffscreen.cpp
+@@ -1,22 +1,34 @@
+-#ifndef NOMINMAX
+- #define NOMINMAX
++#ifdef _WIN32
++ #ifndef NOMINMAX
++  #define NOMINMAX
++ #endif
++ #include <windows.h>
++#else
++ #include "EglContext.h"
+ #endif
+-#include <windows.h>
+ #include "GlOffscreen.h"
+ #include <juce_opengl/juce_opengl.h>
+ #include <mutex>
+ 
+ using namespace juce::gl;
+ 
++#ifdef _WIN32
+ struct GlOffscreen::Native
+ {
+     HWND hwnd = nullptr;
+     HDC dc = nullptr;
+     HGLRC rc = nullptr;
+ };
++#else
++struct GlOffscreen::Native
++{
++    EglContext rc;
++};
++#endif
+ 
+ namespace
+ {
++   #ifdef _WIN32
+     LRESULT CALLBACK glWindowProc (HWND h, UINT msg, WPARAM wp, LPARAM lp)   { return DefWindowProcW (h, msg, wp, lp); }
+ 
+     const wchar_t* windowClass()
+@@ -35,18 +47,28 @@ namespace
+         });
+         return name;
+     }
++   #endif
+ 
+     std::once_flag functionsLoaded;
+ }
+ 
++#ifdef _WIN32
++bool GlOffscreen::hasContext() const    { return native->rc != nullptr; }
++bool GlOffscreen::makeCurrent() const   { return wglMakeCurrent (native->dc, native->rc); }
++#else
++bool GlOffscreen::hasContext() const    { return native->rc.isValid(); }
++bool GlOffscreen::makeCurrent() const   { return native->rc.makeCurrent(); }
++#endif
++
+ GlOffscreen::GlOffscreen() : native (std::make_unique<Native>()) {}
+ GlOffscreen::~GlOffscreen()   { destroy(); }
+ 
+-bool GlOffscreen::isValid() const   { return native->rc != nullptr; }
++bool GlOffscreen::isValid() const   { return hasContext(); }
+ 
+ bool GlOffscreen::create()
+ {
+     destroy();
++   #ifdef _WIN32
+     native->hwnd = CreateWindowExW (WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE, windowClass(), L"", WS_POPUP, 0, 0, 16, 16,
+                                     nullptr, nullptr, (HINSTANCE) juce::Process::getCurrentModuleInstanceHandle(), nullptr);
+     if (native->hwnd == nullptr)
+@@ -78,6 +100,15 @@ bool GlOffscreen::create()
+         destroy();
+         return false;
+     }
++   #else
++    // 3.0 ohne Profil-Angabe wie unter Windows: Kompatibilität, sonst Core
++    const EglContext::Version versions[] = { { 4, 6, false }, { 4, 3, false }, { 3, 3, false }, { 3, 3, true } };
++    if (const auto* message = native->rc.create (versions, 4))
++    {
++        lastError = message;
++        return false;
++    }
++   #endif
+ 
+     std::call_once (functionsLoaded, [] { juce::gl::loadFunctions(); });
+ 
+@@ -94,7 +125,7 @@ bool GlOffscreen::create()
+ 
+ juce::String GlOffscreen::renderer() const
+ {
+-    if (native->rc == nullptr)
++    if (! hasContext())
+         return {};
+     const auto* r = (const char*) glGetString (GL_RENDERER);
+     const auto* v = (const char*) glGetString (GL_VERSION);
+@@ -103,7 +134,7 @@ juce::String GlOffscreen::renderer() const
+ 
+ void GlOffscreen::deleteBuffers()
+ {
+-    if (native->rc == nullptr || glDeleteFramebuffers == nullptr)
++    if (! hasContext() || glDeleteFramebuffers == nullptr)
+         return;
+     if (fbo != 0)        glDeleteFramebuffers (1, &fbo);
+     if (resolveFbo != 0) glDeleteFramebuffers (1, &resolveFbo);
+@@ -117,6 +148,7 @@ void GlOffscreen::deleteBuffers()
+ void GlOffscreen::destroy()
+ {
+     deleteBuffers();
++   #ifdef _WIN32
+     if (native->rc != nullptr)
+     {
+         wglMakeCurrent (nullptr, nullptr);
+@@ -133,13 +165,16 @@ void GlOffscreen::destroy()
+         DestroyWindow (native->hwnd);
+         native->hwnd = nullptr;
+     }
++   #else
++    native->rc.destroy();
++   #endif
+ }
+ 
+ bool GlOffscreen::begin (int width, int height)
+ {
+-    if (native->rc == nullptr || width <= 0 || height <= 0)
++    if (! hasContext() || width <= 0 || height <= 0)
+         return false;
+-    wglMakeCurrent (native->dc, native->rc);
++    makeCurrent();
+ 
+     if (width != w || height != h || fbo == 0)
+     {
+@@ -222,10 +257,12 @@ bool GlOffscreen::read (juce::Image& image)
+ 
+ void GlOffscreen::pumpMessages()
+ {
++   #ifdef _WIN32
+     MSG msg;
+     while (PeekMessageW (&msg, nullptr, 0, 0, PM_REMOVE))
+     {
+         TranslateMessage (&msg);
+         DispatchMessageW (&msg);
+     }
++   #endif
+ }
+diff --git a/Source/GlOffscreen.h b/Source/GlOffscreen.h
+index 3235d59..ed04ca3 100644
+--- a/Source/GlOffscreen.h
++++ b/Source/GlOffscreen.h
+@@ -45,4 +45,6 @@ private:
+     unsigned int fbo = 0, colourRb = 0, depthRb = 0, resolveFbo = 0, resolveRb = 0;
+     std::vector<uint8_t> scratch;
+     void deleteBuffers();
++    bool hasContext() const;
++    bool makeCurrent() const;
+ };
+diff --git a/Source/Mp4WriterLinux.cpp b/Source/Mp4WriterLinux.cpp
+new file mode 100644
+index 0000000..46ffe2b
+--- /dev/null
++++ b/Source/Mp4WriterLinux.cpp
+@@ -0,0 +1,165 @@
++// MP4-Datei (H.264 + AAC) unter Linux über das ffmpeg des Systems. Windows: Mp4Writer.cpp (Media Foundation).
++//
++// Das Bild geht sofort durch ffmpeg in eine Zwischendatei neben dem Ziel, der Ton als PCM in eine zweite.
++// finish() fügt beide zusammen (Bild ohne neue Kompression).
++
++#include "Mp4Writer.h"
++#include "FfmpegProcess.h"
++
++struct Mp4Writer::Impl
++{
++    juce::File target, videoFile, audioFile;
++    FfmpegProcess video;
++    std::unique_ptr<juce::FileOutputStream> audio;
++    std::vector<int16_t> pcm;
++    ~Impl()
++    {
++        video.kill();
++        audio.reset();
++        videoFile.deleteFile();
++        audioFile.deleteFile();
++    }
++};
++
++Mp4Writer::Mp4Writer() = default;
++Mp4Writer::~Mp4Writer()   { abort(); }
++
++bool Mp4Writer::open (const juce::File& file, const Options& o)
++{
++    abort();
++    options = o;
++    options.width &= ~1;
++    options.height &= ~1;
++    options.channels = juce::jlimit (1, 2, options.channels);
++    if (options.sampleRate != 44100 && options.sampleRate != 48000)
++    {
++        lastError = "AAC needs 44100 or 48000 Hz";
++        return false;
++    }
++    if (options.videoBitrate <= 0)
++    {
++        const bool big = options.height > 720;
++        options.videoBitrate = big ? (options.fps > 30 ? 16000000 : 12000000) : (options.fps > 30 ? 9000000 : 6500000);
++    }
++
++    const auto encoder = FfmpegProcess::h264Encoder();
++    if (encoder.isEmpty())
++    {
++        lastError = FfmpegProcess::output ({ "ffmpeg", "-version" }).isEmpty() ? juce::String (FfmpegProcess::missing())
++                                                                               : juce::String ("This ffmpeg cannot write H.264 (libx264 or libopenh264 is missing)");
++        return false;
++    }
++
++    file.deleteFile();
++    file.getParentDirectory().createDirectory();
++    impl = std::make_unique<Impl>();
++    impl->target = file;
++    impl->videoFile = file.getSiblingFile ("." + file.getFileNameWithoutExtension() + ".video.mp4");
++    impl->audioFile = file.getSiblingFile ("." + file.getFileNameWithoutExtension() + ".audio.pcm");
++    impl->audioFile.deleteFile();
++    impl->audio = impl->audioFile.createOutputStream();
++
++    juce::StringArray args { "ffmpeg", "-y", "-v", "error", "-f", "rawvideo", "-pix_fmt", "bgra",
++                             "-s", juce::String (options.width) + "x" + juce::String (options.height), "-r", juce::String (options.fps), "-i", "pipe:0",
++                             "-vf", "scale=out_color_matrix=bt709:out_range=tv,format=yuv420p",
++                             "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-color_range", "tv",
++                             "-c:v", encoder, "-b:v", juce::String (options.videoBitrate), "-r", juce::String (options.fps) };
++    if (encoder == "libx264")
++        args.addArray ({ "-profile:v", "high", "-preset", "fast" });
++    args.add ("file:" + impl->videoFile.getFullPathName());
++
++    if (impl->audio == nullptr || ! impl->video.start (args, FfmpegProcess::Direction::write))
++    {
++        lastError = impl->audio == nullptr ? juce::String ("Cannot write to this folder") : juce::String (FfmpegProcess::missing());
++        impl = nullptr;
++        return false;
++    }
++    frames = audioSamples = 0;
++    lastError.clear();
++    return true;
++}
++
++bool Mp4Writer::writeFrame (const uint8_t* bgra, int stride)
++{
++    if (impl == nullptr)
++        return false;
++    const size_t row = (size_t) options.width * 4;
++    bool ok = true;
++    if ((size_t) stride == row)
++        ok = impl->video.write (bgra, row * (size_t) options.height);
++    else
++        for (int y = 0; y < options.height && ok; ++y)
++            ok = impl->video.write (bgra + (size_t) y * (size_t) stride, row);
++    if (! ok)
++    {
++        lastError = "ffmpeg stopped while writing the video";
++        return false;
++    }
++    ++frames;
++    return true;
++}
++
++bool Mp4Writer::writeAudio (const float* const* chans, int numChannels, int numSamples)
++{
++    if (impl == nullptr || numSamples <= 0)
++        return impl != nullptr;
++    const int ch = options.channels;
++    impl->pcm.resize ((size_t) (numSamples * ch));
++    for (int i = 0; i < numSamples; ++i)
++        for (int c = 0; c < ch; ++c)
++            impl->pcm[(size_t) (i * ch + c)] = (int16_t) juce::jlimit (-32768, 32767, (int) std::lrint (chans[juce::jmin (c, numChannels - 1)][i] * 32767.0f));
++    if (! impl->audio->write (impl->pcm.data(), impl->pcm.size() * sizeof (int16_t)))
++    {
++        lastError = "Could not write the audio (disk full?)";
++        return false;
++    }
++    audioSamples += numSamples;
++    return true;
++}
++
++bool Mp4Writer::finish()
++{
++    if (impl == nullptr)
++        return false;
++    bool ok = impl->video.finish();
++    impl->audio->flush();
++    ok = ok && impl->audio->getStatus().wasOk();
++    impl->audio.reset();
++
++    if (ok)
++    {
++        juce::StringArray args { "ffmpeg", "-y", "-v", "error", "-i", "file:" + impl->videoFile.getFullPathName() };
++        if (audioSamples > 0)
++            args.addArray ({ "-f", "s16le", "-ar", juce::String (options.sampleRate), "-ac", juce::String (options.channels),
++                             "-i", "file:" + impl->audioFile.getFullPathName(), "-c:a", "aac", "-b:a", juce::String (options.audioBytesPerSecond * 8) });
++        args.addArray ({ "-c:v", "copy", "-movflags", "+faststart", "file:" + impl->target.getFullPathName() });
++        FfmpegProcess mux;
++        ok = mux.start (args, FfmpegProcess::Direction::write) && mux.finish();
++    }
++    if (! ok)
++    {
++        lastError = "ffmpeg could not finish the file";
++        impl->target.deleteFile();
++    }
++    impl = nullptr;
++    return ok;
++}
++
++void Mp4Writer::abort()   { impl = nullptr; }
++
++Mp4Writer::Probe Mp4Writer::probe (const juce::File& file)
++{
++    const auto info = FfmpegProcess::inspect (file);
++    Probe p;
++    p.hasVideo = info.hasVideo;
++    p.hasAudio = info.hasAudio;
++    p.width = info.width;
++    p.height = info.height;
++    p.fps = info.fps;
++    p.seconds = info.seconds;
++    p.videoCodec = info.videoCodec == "h264" ? "H.264" : "other";
++    p.audioCodec = info.audioCodec == "aac" ? "AAC" : "other";
++    p.ok = info.ok && info.seconds > 0.0;
++    if (! p.ok) p.error = "ffprobe could not read the file";
++    return p;
++}
+diff --git a/Source/SceneRenderer.cpp b/Source/SceneRenderer.cpp
+index a2beede..da667b1 100644
+--- a/Source/SceneRenderer.cpp
++++ b/Source/SceneRenderer.cpp
+@@ -109,7 +109,7 @@ struct SceneRenderer::Gl
+         {
+             char log[2048] {};
+             glGetShaderInfoLog (s, (GLsizei) sizeof (log), nullptr, log);
+-            error = juce::String ("Shader: ") + log;
++            error = juce::String ("Shader: ") + juce::String (log);
+             glDeleteShader (s);
+             return 0;
+         }
+@@ -137,7 +137,7 @@ struct SceneRenderer::Gl
+         {
+             char log[2048] {};
+             glGetProgramInfoLog (p, (GLsizei) sizeof (log), nullptr, log);
+-            error = juce::String ("Link: ") + log;
++            error = juce::String ("Link: ") + juce::String (log);
+             glDeleteProgram (p);
+             return 0;
+         }
+diff --git a/Source/ScopeRenderer.cpp b/Source/ScopeRenderer.cpp
+index 3f3a7d6..6ec8a5e 100644
+--- a/Source/ScopeRenderer.cpp
++++ b/Source/ScopeRenderer.cpp
+@@ -22,7 +22,7 @@ struct ScopeRenderer::Gl
+         {
+             char log[2048] {};
+             glGetShaderInfoLog (s, (GLsizei) sizeof (log), nullptr, log);
+-            error = juce::String ("Scope shader: ") + log;
++            error = juce::String ("Scope shader: ") + juce::String (log);
+             glDeleteShader (s);
+             return 0;
+         }
+diff --git a/Source/Strings.cpp b/Source/Strings.cpp
+index e887899..407fdcc 100644
+--- a/Source/Strings.cpp
++++ b/Source/Strings.cpp
+@@ -217,7 +217,11 @@ const pb::i18n::Table& pb::i18n::pluginStrings()
+         { "settings.about",       "About",               "Über" },
+         { "settings.language",    "Language",            "Sprache" },
+         { "settings.appearance",  "Appearance",          "Darstellung" },
++       #ifdef _WIN32
+         { "settings.mode.system", "Windows",             "Windows" },
++       #else
++        { "settings.mode.system", "System",              "System" },
++       #endif
+         { "settings.mode.light",  "Light",               "Hell" },
+         { "settings.mode.dark",   "Dark",                "Dunkel" },
+         { "settings.ab",          "Compare two states",  "Zwei Stände vergleichen" },
+diff --git a/Source/VisualsBridge.cpp b/Source/VisualsBridge.cpp
+index ee1af13..d83162b 100644
+--- a/Source/VisualsBridge.cpp
++++ b/Source/VisualsBridge.cpp
+@@ -1,10 +1,15 @@
+-#ifndef NOMINMAX
+- #define NOMINMAX
++#ifdef _WIN32
++ #ifndef NOMINMAX
++  #define NOMINMAX
++ #endif
++ #include <windows.h>
+ #endif
+-#include <windows.h>
+ #include "VisualsBridge.h"
+ 
+ #if VIEWER_WITH_FHVIS
++#ifndef _WIN32
++ #include <EGL/egl.h>
++#endif
+ #include "GlContext.h"
+ #include "Engine.h"
+ 
+@@ -25,9 +30,22 @@ namespace
+     /** Merkt den aktuellen GL-Kontext des Threads und stellt ihn am Ende wieder her. */
+     struct RestoreContext
+     {
++       #ifdef _WIN32
+         HDC dc = wglGetCurrentDC();
+         HGLRC rc = wglGetCurrentContext();
+         ~RestoreContext()   { wglMakeCurrent (dc, rc); }
++       #else
++        EGLDisplay display = eglGetCurrentDisplay();
++        EGLContext context = eglGetCurrentContext();
++        EGLSurface draw = eglGetCurrentSurface (EGL_DRAW), readSurface = eglGetCurrentSurface (EGL_READ);
++        ~RestoreContext()
++        {
++            if (context != EGL_NO_CONTEXT)
++                eglMakeCurrent (display, draw, readSurface, context);
++            else if (eglGetCurrentContext() != EGL_NO_CONTEXT)
++                eglMakeCurrent (eglGetCurrentDisplay(), EGL_NO_SURFACE, EGL_NO_SURFACE, EGL_NO_CONTEXT);
++        }
++       #endif
+     };
+ }
+ 
+diff --git a/Tests/PluginTest.cpp b/Tests/PluginTest.cpp
+index 58c52e7..55756ff 100644
+--- a/Tests/PluginTest.cpp
++++ b/Tests/PluginTest.cpp
+@@ -133,9 +133,11 @@ int main (int argc, char** argv)
+                 sums.push_back (sum);
+             }
+             bool distinct = true;
++           #ifdef _WIN32   // sonst ersetzen eingebettete Schriften die von Windows
+             for (size_t i = 0; i < sums.size(); ++i)
+                 for (size_t j = i + 1; j < sums.size(); ++j)
+                     distinct = distinct && sums[i] != sums[j];
++           #endif
+             check (drawn && distinct, "Schriften im Export-Textbild: alle zeichnen, keine fällt auf eine andere zurück");
+         }
+ 
+diff --git a/kit/FhPro.cpp b/kit/FhPro.cpp
+index 669b91c..4014c01 100644
+--- a/kit/FhPro.cpp
++++ b/kit/FhPro.cpp
+@@ -94,10 +94,10 @@ namespace pb::pro
+             t.dark = false;
+             t.bgTop = Colour (0xfffafafb);   t.bgBottom = Colour (0xffeceef1);
+             t.text = Colour (0xff202327);    t.muted = Colour (0xff50565e);     t.faint = Colour (0xff666c75);
+-            t.line = ink (0.09f);            t.line2 = ink (0.16f);             t.grid = ink (0.055f);     t.grid2 = ink (0.11f);
+-            t.ctrl = ink (0.05f);            t.ctrlHi = Colours::white;         t.track = ink (0.10f);
++            t.line = pro::ink (0.09f);            t.line2 = pro::ink (0.16f);             t.grid = pro::ink (0.055f);     t.grid2 = pro::ink (0.11f);
++            t.ctrl = pro::ink (0.05f);            t.ctrlHi = Colours::white;         t.track = pro::ink (0.10f);
+             t.capHi = Colours::white;        t.capLo = Colour (0xffdadde2);     t.capEdge = Colour (0xffb9bec5);
+-            t.capRing = ink (0.06f);         t.groove = Colour (0xff202327);    t.tick = ink (0.20f);
++            t.capRing = pro::ink (0.06f);         t.groove = Colour (0xff202327);    t.tick = pro::ink (0.20f);
+             t.ink = Colours::white;          t.panel = white (0.75f);
+             t.footBg = white (0.55f);
+             t.chipBg = Colours::white;       t.glowBase = Colour (0xffeceef1);
+diff --git a/kit/FhScopeLink.h b/kit/FhScopeLink.h
+index 7a004a9..2adc9f8 100644
+--- a/kit/FhScopeLink.h
++++ b/kit/FhScopeLink.h
+@@ -101,6 +101,13 @@
+ #include <cmath>
+ #include <random>
+ #include <chrono>
++
++#if defined (__linux__)
++ #include <cstdio>
++ #include <fcntl.h>
++ #include <sys/mman.h>
++ #include <unistd.h>
++#endif
+ #include <cstdlib>
+ #include <cstddef>
+ 
+@@ -284,10 +291,45 @@ namespace fh::scopelink
+             return (uint64_t) std::chrono::duration_cast<std::chrono::milliseconds> (
+                        std::chrono::steady_clock::now().time_since_epoch()).count();
+         }
++       #if defined (__linux__)
++        inline uint32_t processId() noexcept  { return (uint32_t) ::getpid(); }
++
++        /** Linux: POSIX shared memory of this user (/dev/shm), new memory is zero-filled. nullptr = not available. */
++        inline void* mapShared (const char* name, size_t bytes) noexcept
++        {
++            char path[96];
++            std::snprintf (path, sizeof (path), "/%s-%u", name, (unsigned) ::getuid());
++            const int fd = ::shm_open (path, O_RDWR | O_CREAT | O_CLOEXEC, 0600);
++            if (fd < 0)
++                return nullptr;
++            void* p = MAP_FAILED;
++            if (::ftruncate (fd, (off_t) bytes) == 0)
++                p = ::mmap (nullptr, bytes, PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);
++            ::close (fd);
++            return p == MAP_FAILED ? nullptr : p;
++        }
++       #else
+         inline uint32_t processId() noexcept  { return 1; }
++       #endif
+         inline uint8_t* block() noexcept
+         {
+-            static uint8_t* const base = static_cast<uint8_t*> (std::calloc (1, (size_t) kTotalBytes));
++            static uint8_t* const base = []() -> uint8_t*
++            {
++               #if defined (__linux__)
++                if (auto* p = static_cast<uint8_t*> (mapShared ("FaderhausScopeLink_v1", (size_t) kTotalBytes)))
++                {
++                    auto* dir = reinterpret_cast<Directory*> (p);
++                    if (dir->magic == 0)
++                    {
++                        dir->version = kVersion; dir->slotCount = kMaxSlots; dir->ringSize = kRingSize;
++                        dir->headerBytes = kHeaderBytes; dir->sampleBytes = sizeof (BeamSample); dir->slotStride = kSlotStride;
++                        reinterpret_cast<std::atomic<uint32_t>*> (&dir->magic)->store (kMagic, std::memory_order_release);
++                    }
++                    return p;
++                }
++               #endif
++                return static_cast<uint8_t*> (std::calloc (1, (size_t) kTotalBytes));
++            }();
+             return base;
+         }
+        #endif

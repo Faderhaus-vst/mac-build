@@ -1,0 +1,7 @@
+Portable version of Faderhaus. Keep this file next to the program.
+Settings are stored in the "Data" folder next to it. Nothing is installed for Faderhaus itself;
+plugins still go to the VST3 folder, because that is where your DAW looks for them.
+
+Portable Fassung von Faderhaus. Diese Datei neben dem Programm lassen.
+Die Einstellungen liegen im Ordner "Data" daneben. Faderhaus selbst wird nicht installiert;
+Plugins kommen trotzdem in den VST3-Ordner, weil deine DAW dort nach ihnen sucht.

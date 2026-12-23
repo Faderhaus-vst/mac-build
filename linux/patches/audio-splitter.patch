@@ -1,0 +1,1273 @@
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index c84e9b6..99e072e 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -33,7 +33,7 @@ target_sources(AudioSplitter
+         Source/Main.cpp
+         Source/SplitterEngine.cpp
+         Source/MainComponent.cpp
+-        Source/Platform.cpp
++        $<IF:$<BOOL:${WIN32}>,Source/Platform.cpp,Source/PlatformLinux.cpp>
+         Source/Lang.cpp
+         Source/UiCommon.cpp
+         Source/ui/FhKit.cpp
+@@ -60,6 +60,16 @@ target_link_libraries(AudioSplitter
+         juce::juce_recommended_lto_flags
+         juce::juce_recommended_warning_flags)
+ 
++# Linux: Ton über PulseAudio/PipeWire (Source/PulseAudioDevices), HTTPS über libcurl
++if(UNIX AND NOT APPLE)
++    find_package(PkgConfig REQUIRED)
++    pkg_check_modules(PULSE REQUIRED IMPORTED_TARGET libpulse)
++    foreach(t AudioSplitter)
++        target_sources(${t} PRIVATE Source/PulseAudioDevices.cpp)
++        target_link_libraries(${t} PRIVATE PkgConfig::PULSE)
++    endforeach()
++endif()
++
+ # Test für den Taktausgleich (läuft im Release-Workflow vor dem Bauen der App)
+ juce_add_console_app(DriftTest PRODUCT_NAME "DriftTest")
+ target_sources(DriftTest PRIVATE Tests/DriftTest.cpp)
+diff --git a/Source/Background.h b/Source/Background.h
+index e345553..5ccf0cb 100644
+--- a/Source/Background.h
++++ b/Source/Background.h
+@@ -7,6 +7,7 @@
+ //==============================================================================
+ /** Autostart über HKCU\...\Run (nur für dieses Benutzerkonto, kein Admin nötig).
+     Gestartet wird mit "--background": ohne Fenster, nur das Symbol im Infobereich. */
++#if JUCE_WINDOWS
+ namespace Autostart
+ {
+     inline juce::String runValuePath()
+@@ -42,6 +43,41 @@ namespace Autostart
+             setEnabled (true);
+     }
+ }
++#else
++/** Linux: Eintrag in ~/.config/autostart (freedesktop.org), den alle Desktops beim Anmelden starten. */
++namespace Autostart
++{
++    inline juce::File entry()
++    {
++        return juce::File::getSpecialLocation (juce::File::userApplicationDataDirectory).getChildFile ("autostart/Audio Splitter.desktop");
++    }
++
++    inline juce::String contents()
++    {
++        auto path = juce::File::getSpecialLocation (juce::File::currentExecutableFile).getFullPathName();
++        path = path.replace ("\\", "\\\\").replace ("\"", "\\\"").replace ("`", "\\`").replace ("$", "\\$").replace ("%", "%%").replace ("\\", "\\\\");
++        return "[Desktop Entry]\nType=Application\nName=Audio Splitter\nExec=\"" + path + "\" --background\nTerminal=false\nX-GNOME-Autostart-enabled=true\n";
++    }
++
++    inline bool isEnabled()   { return entry().existsAsFile(); }
++
++    inline bool setEnabled (bool shouldStart)
++    {
++        if (! shouldStart)
++            return entry().deleteFile();
++        return entry().getParentDirectory().createDirectory().wasOk() && entry().replaceWithText (contents(), false, false, "\n");
++    }
++
++    /** Eintrag zeigt auf eine andere Datei (Umzug): korrigieren, aber nur für die installierte Fassung unter ~/.local/opt. */
++    inline void refreshPathIfEnabled()
++    {
++        const auto exe = juce::File::getSpecialLocation (juce::File::currentExecutableFile);
++        const auto programs = juce::File::getSpecialLocation (juce::File::userHomeDirectory).getChildFile (".local/opt");
++        if (isEnabled() && exe.isAChildOf (programs) && entry().loadFileAsString() != contents())
++            setEnabled (true);
++    }
++}
++#endif
+ 
+ //==============================================================================
+ /** Symbol im Infobereich (neben der Uhr): Klick = Fenster öffnen, Rechtsklick = Menü. */
+diff --git a/Source/Lang.cpp b/Source/Lang.cpp
+index b0002d8..ed3a743 100644
+--- a/Source/Lang.cpp
++++ b/Source/Lang.cpp
+@@ -1,4 +1,6 @@
+ #include "Lang.h"
++#include <map>
++#include <string_view>
+ 
+ using namespace juce;
+ 
+@@ -77,6 +79,27 @@ namespace lang
+         }
+     }
+ 
++   #if JUCE_LINUX
++    const char* linuxText (const char* german)
++    {
++        #define LINUX_SOUND_BUTTON_DE "Als Ausgabe einstellen"
++        #define LINUX_SOUND_BUTTON_EN "Set as output"
++        static const std::map<std::string_view, std::pair<const char*, const char*>> table = []
++        {
++            struct Entry { const char *original, *de, *en; };
++            static const Entry entries[] {
++               #include "LinuxTexts.inc"
++            };
++            std::map<std::string_view, std::pair<const char*, const char*>> m;
++            for (auto& e : entries)
++                m[e.original] = { e.de, e.en };
++            return m;
++        }();
++        const auto it = table.find (german);
++        return it == table.end() ? nullptr : isGerman() ? it->second.first : it->second.second;
++    }
++   #endif
++
+     File sharedSettingsFile()
+     {
+         if (sharedOverride != File())
+diff --git a/Source/Lang.h b/Source/Lang.h
+index 4f0ac6c..90395a3 100644
+--- a/Source/Lang.h
++++ b/Source/Lang.h
+@@ -32,6 +32,10 @@ namespace lang
+ 
+     /** Gerade wirksame Sprache. */
+     bool isGerman();
++   #if JUCE_LINUX
++    /** Text, der unter Linux anders lautet (LinuxTexts.inc), in der wirksamen Sprache; sonst nullptr. */
++    const char* linuxText (const char* german);
++   #endif
+     inline bool isEnglish() { return ! isGerman(); }
+     inline juce::String code() { return isGerman() ? "de" : "en"; }
+ 
+@@ -56,5 +60,9 @@ namespace lang
+ /** Text in beiden Sprachen (Quelltext ist UTF-8). */
+ inline juce::String L (const char* german, const char* english)
+ {
++   #if JUCE_LINUX
++    if (const auto* other = lang::linuxText (german))
++        return juce::String::fromUTF8 (other);
++   #endif
+     return juce::String::fromUTF8 (lang::isGerman() ? german : english);
+ }
+diff --git a/Source/LinuxTexts.inc b/Source/LinuxTexts.inc
+new file mode 100644
+index 0000000..b2b9fb5
+--- /dev/null
++++ b/Source/LinuxTexts.inc
+@@ -0,0 +1,52 @@
++// Texte, die unter Linux anders lauten: { deutscher Originaltext, Deutsch, Englisch }. In beiden Apps gleich.
++// Unter Linux gibt es kein VB-CABLE: die Apps legen ihren virtuellen Ausgang selbst an.
++
++// beide
++{ "Wie Windows", "Wie das System", "Like the system" },
++{ "Mit Windows starten", "Beim Anmelden starten", "Start when I sign in" },
++
++// Audio Splitter
++{ "Windows-Sound öffnen", LINUX_SOUND_BUTTON_DE, LINUX_SOUND_BUTTON_EN },
++{ "Das virtuelle Kabel, auf das Windows ausgibt", "Der Ausgang, auf den deine Programme spielen", "The output your programs play to" },
++{ "das Kabel, auf das Windows ausgibt", "der Ausgang, auf den deine Programme spielen", "the output your programs play to" },
++{ "Wähle das Kabel, auf das Windows ausgibt.", "Wähle den Ausgang, auf den deine Programme spielen.", "Choose the output your programs play to." },
++{ "Gefunden: „{0}“. Stell es in Windows auch als Ausgabe ein.", "Gefunden: „{0}“.", "Found: “{0}”." },
++{ "Dieses Kabel nehmen", "Diesen nehmen", "Use this one" },
++{ "Windows spielt auf kein virtuelles Kabel.", "Kein Sounddienst gefunden.", "No sound server found." },
++{ "Installiere ein Kabel wie „Hi-Fi Cable“ und stelle es in Windows als Ausgabe ein. Danach geht es hier von selbst los.",
++  "Audio Splitter braucht PipeWire (mit pipewire-pulse) oder PulseAudio. Sobald der Dienst läuft, geht es hier von selbst los.",
++  "Audio Splitter needs PipeWire (with pipewire-pulse) or PulseAudio. As soon as it is running, this starts by itself." },
++{ "Kabel herunterladen", "Erneut versuchen", "Try again" },
++{ "Dafür brauchst du ein zweites virtuelles Kabel, z. B. das kostenlose „VB-Audio Hi-Fi Cable“ (dein VB-CABLE bleibt für Vocal Chain/Discord). Nach der Installation oben als Quelle wählen.",
++  "Audio Splitter legt seinen Ausgang „Audio Splitter Cable“ selbst an. Dafür muss PipeWire oder PulseAudio laufen.",
++  "Audio Splitter creates its output “Audio Splitter Cable” by itself. PipeWire or PulseAudio must be running for that." },
++{ "Wähle oben das Kabel, auf das Windows ausgeben soll, z. B. „{0}“.", "Wähle oben die Quelle, z. B. „{0}“.", "Choose the source above, e.g. “{0}”." },
++{ "Windows gibt gerade auf „{0}“ aus. Stell die Standardausgabe auf „{1}“, damit dein PC-Sound hier ankommt (Rechtsklick > Als Standardgerät festlegen).",
++  "Deine Programme spielen gerade auf „{0}“. Mit „Als Ausgabe einstellen“ spielen sie auf „{1}“, und der Ton kommt hier an.",
++  "Your programs are currently playing to “{0}”. “Set as output” makes them play to “{1}” so the sound arrives here." },
++{ "Windows spielt deinen PC-Sound auf ein virtuelles Kabel (z. B. „Hi-Fi Cable Input“). Audio Splitter nimmt die andere Seite des Kabels auf und spielt sie auf allen eingeschalteten Geräten ab.",
++  "Audio Splitter legt den Ausgang „Audio Splitter Cable“ an. Was deine Programme dorthin spielen, kommt gleichzeitig auf allen eingeschalteten Geräten heraus. Beim Beenden verschwindet er wieder, dann läuft der Ton wie vorher.",
++  "Audio Splitter creates the output “Audio Splitter Cable”. Whatever your programs play there comes out of all devices you switched on at the same time. It disappears when you quit, and sound works as before." },
++{ "Startet beim Anmelden unsichtbar im Infobereich (neben der Uhr).", "Startet beim Anmelden unsichtbar im Hintergrund.", "Starts hidden in the background when you sign in." },
++
++// Vocal Chain
++{ "Windows-Standard", "System-Standard", "System default" },
++{ "Windows-Standardgerät", "Standardgerät des Systems", "System default device" },
++{ "Windows hat gerade kein Standard-Wiedergabegerät.", "Es gibt gerade kein Standard-Wiedergabegerät.", "There is no default playback device right now." },
++{ "Das Windows-Standardgerät ist gerade der Ausgang für andere Programme.", "Das Standardgerät ist gerade der Ausgang für andere Programme.",
++  "The default device is currently the output for other programs." },
++{ "Das Windows-Standardgerät ist gerade „{0}“ – der Ausgang für andere Programme. Darüber wird nicht abgehört, sonst wäre deine Stimme doppelt im Stream. Stell in Windows ein anderes Standardgerät ein oder wähl hier ein Gerät.",
++  "Das Standardgerät ist gerade „{0}“ – der Ausgang für andere Programme. Darüber wird nicht abgehört, sonst wäre deine Stimme doppelt im Stream. Stell im System ein anderes Standardgerät ein oder wähl hier ein Gerät.",
++  "The default device is currently “{0}” – the output for other programs. Monitoring is off there, otherwise your voice would be doubled in streams. Set another default device in your system or pick a device here." },
++{ "Kein Audiogerät aktiv. Häufigste Ursache: Eingang und Ausgang laufen in Windows mit unterschiedlicher Samplerate. Stell in den Windows-Soundeinstellungen bei beiden Geräten dasselbe Format ein, z. B. 48000 Hz.",
++  "Kein Audiogerät aktiv. Läuft PipeWire (mit pipewire-pulse) oder PulseAudio, und ist ein Mikrofon angeschlossen?",
++  "No audio device active. Is PipeWire (with pipewire-pulse) or PulseAudio running, and is a microphone connected?" },
++{ "Kein Ausgang gewählt – andere Programme bekommen dein bearbeitetes Mikrofon nicht. Installiere ein virtuelles Kabel (VB-CABLE) und wähle hier „CABLE Input“.",
++  "Kein Ausgang gewählt – andere Programme bekommen dein bearbeitetes Mikrofon nicht. Wähle hier „Vocal Chain Cable“.",
++  "No output selected – other programs don't get your processed microphone. Pick “Vocal Chain Cable” here." },
++{ "Hell, dunkel oder so, wie es in Windows eingestellt ist.", "Hell, dunkel oder so, wie es im System eingestellt ist.", "Light, dark or the way it is set in your system." },
++{ "„Wie Windows“ folgt der Systemsprache: Deutsch bei deutschem Windows, sonst Englisch. Gilt auch für Audio Splitter.",
++  "„Wie das System“ folgt der Systemsprache: Deutsch oder sonst Englisch. Gilt auch für Audio Splitter.",
++  "“Like the system” follows the system language: German, otherwise English. Also applies to Audio Splitter." },
++{ "Release {0} enthält keine .exe-Datei.", "Release {0} enthält keine Linux-Datei.", "Release {0} contains no Linux file." },
++{ "keine Plugins gefunden (.vst3 oder .dll)", "keine Plugins gefunden (.vst3 oder .so)", "no plugins found (.vst3 or .so)" },
+diff --git a/Source/Main.cpp b/Source/Main.cpp
+index ad2dc59..eb8d54c 100644
+--- a/Source/Main.cpp
++++ b/Source/Main.cpp
+@@ -13,8 +13,12 @@ public:
+     {
+         // Fenster 600 × 720 ohne Windows-Titelleiste (Handoff §2): Minimieren und Schließen zeichnet der Inhalt selbst.
+         // Breite fest, Höhe ziehbar ab 560 (am unteren Rand); die Geräteliste scrollt.
++       #if JUCE_LINUX
++        setUsingNativeTitleBar (true);
++       #else
+         setUsingNativeTitleBar (false);
+         setTitleBarHeight (0);
++       #endif
+         setDropShadowEnabled (false);   // Schatten und runde Ecken macht Windows (DWM)
+         setResizable (true, false);
+         setResizeLimits (AM::asW, AM::asMinH, AM::asW, 10000);
+@@ -101,7 +105,7 @@ public:
+ 
+         // nach einem Update durch die Faderhaus-App bleibt die alte .exe liegen
+         const auto exe = File::getSpecialLocation (File::currentExecutableFile);
+-        exe.getSiblingFile (exe.getFileNameWithoutExtension() + ".old.exe").deleteFile();
++        exe.getSiblingFile (exe.getFileNameWithoutExtension() + (JUCE_LINUX ? ".old" : ".old.exe")).deleteFile();
+ 
+         const auto args = getCommandLineParameterArray();
+ 
+@@ -117,6 +121,9 @@ public:
+         options.applicationName = "AudioSplitter";
+         options.folderName = testMode ? "AudioSplitter-Test" : "AudioSplitter";
+         options.filenameSuffix = ".settings";
++       #if JUCE_LINUX
++        options.folderName = File::getSpecialLocation (File::userApplicationDataDirectory).getChildFile (options.folderName).getFullPathName();   // ~/.config
++       #endif
+         options.osxLibrarySubFolder = "Application Support";
+         options.storageFormat = PropertiesFile::storeAsXML;
+         appProperties.setStorageParameters (options);
+@@ -350,7 +357,7 @@ public:
+     {
+         auto& props = *appProperties.getUserSettings();
+ 
+-        if (tray == nullptr || ! props.getBoolValue ("closeToTray", true))
++        if (tray == nullptr || ! props.getBoolValue ("closeToTray", ! JUCE_LINUX))
+         {
+             systemRequestedQuit();
+             return;
+diff --git a/Source/MainComponent.cpp b/Source/MainComponent.cpp
+index cb3ecf7..0e6e9ed 100644
+--- a/Source/MainComponent.cpp
++++ b/Source/MainComponent.cpp
+@@ -625,6 +625,10 @@ MainComponent::MainComponent (SplitterEngine& e, PropertiesFile& p)
+     addAndMakeVisible (closeButton);
+     minimiseButton.onClick = [this] { if (onMinimise) onMinimise(); };
+     closeButton.onClick = [this] { if (onClose) onClose(); };
++   #if JUCE_LINUX
++    minimiseButton.setVisible (false);   // Titelleiste kommt von der Desktop-Umgebung
++    closeButton.setVisible (false);
++   #endif
+ 
+     addAndMakeVisible (sourceBox);
+     makeAppCombo (sourceBox, true);
+@@ -672,7 +676,7 @@ MainComponent::MainComponent (SplitterEngine& e, PropertiesFile& p)
+             autostartToggle.setToggleState (isAutostartEnabled(), dontSendNotification);
+     };
+ 
+-    backgroundToggle.setToggleState (props.getBoolValue ("closeToTray", true), dontSendNotification);
++    backgroundToggle.setToggleState (props.getBoolValue ("closeToTray", ! JUCE_LINUX), dontSendNotification);
+     backgroundToggle.onClick = [this] { props.setValue ("closeToTray", backgroundToggle.getToggleState()); };
+ 
+     // Darstellung: wie Windows / hell / dunkel (Segment)
+@@ -1218,8 +1222,12 @@ void MainComponent::updateStatus()
+                                        "Danach geht es hier von selbst los.",
+                                        "Install a cable like “Hi-Fi Cable” and set it as the output in Windows. "
+                                        "Then it starts here by itself."),
+-                                    L ("Kabel herunterladen", "Download cable"), appIcons::external,
+-                                    [] { URL (downloadUrl).launchInDefaultBrowser(); });
++                                    L ("Kabel herunterladen", "Download cable"),
++                                   #if JUCE_LINUX
++                                    appIcons::retry, [this] { engine.retrySource(); });
++                                   #else
++                                    appIcons::external, [] { URL (downloadUrl).launchInDefaultBrowser(); });
++                                   #endif
+     }
+ 
+     sourceHint->setVisible (noSource);
+@@ -1319,6 +1327,9 @@ void MainComponent::showInfo()
+ 
+             for (auto* b : { &download, &sound })
+                 addAndMakeVisible (b);
++           #if JUCE_LINUX
++            download.setVisible (false);   // den virtuellen Ausgang legt die App selbst an
++           #endif
+             makeButton (download, false, appIcons::external);
+             makeButton (sound, false, appIcons::speaker);
+             download.setButtonText (L ("Kabel herunterladen", "Download cable"));
+diff --git a/Source/PlatformLinux.cpp b/Source/PlatformLinux.cpp
+new file mode 100644
+index 0000000..0405923
+--- /dev/null
++++ b/Source/PlatformLinux.cpp
+@@ -0,0 +1,12 @@
++#include "Platform.h"
++#include "PulseAudioDevices.h"
++
++/** Linux-Gegenstück zu Platform.cpp. Fensterrahmen, Ecken und Verschieben macht die Desktop-Umgebung. */
++namespace Platform
++{
++    juce::String getDefaultOutputName()                                      { return pulse::defaultOutputName(); }
++    double getDeviceMixRate (const juce::String& name, bool isOutput)        { return pulse::deviceRate (name, isOutput); }
++    void openSoundControlPanel()                                             { pulse::setDefaultOutput ("Audio Splitter Cable"); }
++    void startWindowDrag (void*)                                             {}
++    void setRoundedCorners (void*)                                           {}
++}
+diff --git a/Source/PulseAudioDevices.cpp b/Source/PulseAudioDevices.cpp
+new file mode 100644
+index 0000000..032385d
+--- /dev/null
++++ b/Source/PulseAudioDevices.cpp
+@@ -0,0 +1,824 @@
++#include "PulseAudioDevices.h"
++
++#if JUCE_LINUX
++
++#include <pthread.h>
++#include <pulse/pulseaudio.h>
++#include <sched.h>
++
++using namespace juce;
++
++namespace pulse
++{
++    namespace
++    {
++        struct DeviceInfo
++        {
++            String id, name;            // technischer Name, angezeigter Name (eindeutig)
++            pa_sample_spec spec {};
++            pa_channel_map map {};
++        };
++
++        struct Snapshot
++        {
++            std::vector<DeviceInfo> outputs, inputs;
++            String defaultOutputId, defaultInputId;
++
++            const DeviceInfo* find (const String& name, bool output) const
++            {
++                for (auto& d : output ? outputs : inputs)
++                    if (d.name == name)
++                        return &d;
++                return nullptr;
++            }
++        };
++
++        String applicationName()
++        {
++            if (auto* app = JUCEApplicationBase::getInstance())
++                return app->getApplicationName();
++            return "Faderhaus";
++        }
++
++        struct Lock
++        {
++            explicit Lock (pa_threaded_mainloop* m) : loop (m)   { pa_threaded_mainloop_lock (loop); }
++            ~Lock()                                              { pa_threaded_mainloop_unlock (loop); }
++            pa_threaded_mainloop* loop;
++        };
++
++        /** Eine Verbindung zum Sounddienst mit eigenem Thread. */
++        struct Connection
++        {
++            ~Connection() { close(); }
++
++            bool open (const String& name)
++            {
++                close();
++                loop = pa_threaded_mainloop_new();
++                if (loop == nullptr)
++                    return false;
++
++                context = pa_context_new (pa_threaded_mainloop_get_api (loop), name.toRawUTF8());
++                pa_context_set_state_callback (context, [] (pa_context*, void* self)
++                {
++                    pa_threaded_mainloop_signal (static_cast<Connection*> (self)->loop, 0);
++                }, this);
++
++                // NOAUTOSPAWN: ohne laufenden Dienst lieber "kein Gerät" als ein ungefragt gestarteter
++                if (pa_context_connect (context, nullptr, PA_CONTEXT_NOAUTOSPAWN, nullptr) < 0 || pa_threaded_mainloop_start (loop) < 0)
++                {
++                    close();
++                    return false;
++                }
++
++                bool ready = false;
++                {
++                    const Lock l (loop);
++                    for (;;)
++                    {
++                        const auto state = pa_context_get_state (context);
++                        if (state == PA_CONTEXT_READY) { ready = true; break; }
++                        if (! PA_CONTEXT_IS_GOOD (state)) break;
++                        pa_threaded_mainloop_wait (loop);
++                    }
++                }
++
++                if (! ready)
++                    close();
++                return ready;
++            }
++
++            void close()
++            {
++                if (loop != nullptr)
++                    pa_threaded_mainloop_stop (loop);
++
++                if (context != nullptr)
++                {
++                    pa_context_set_state_callback (context, nullptr, nullptr);
++                    pa_context_set_subscribe_callback (context, nullptr, nullptr);
++                    pa_context_disconnect (context);
++                    pa_context_unref (context);
++                    context = nullptr;
++                }
++
++                if (loop != nullptr)
++                {
++                    pa_threaded_mainloop_free (loop);
++                    loop = nullptr;
++                }
++            }
++
++            bool isReady() const
++            {
++                if (context == nullptr)
++                    return false;
++                const Lock l (loop);
++                return pa_context_get_state (context) == PA_CONTEXT_READY;
++            }
++
++            /** Wartet auf das Ende einer Abfrage. Die Sperre muss gehalten sein. */
++            void wait (pa_operation* op)
++            {
++                if (op == nullptr)
++                    return;
++                while (pa_operation_get_state (op) == PA_OPERATION_RUNNING && PA_CONTEXT_IS_GOOD (pa_context_get_state (context)))
++                    pa_threaded_mainloop_wait (loop);
++                pa_operation_unref (op);
++            }
++
++            pa_threaded_mainloop* loop = nullptr;
++            pa_context* context = nullptr;
++        };
++
++        //==============================================================================
++        /** Geräteliste und Kabel; meldet Änderungen (Gerät ein-/ausgesteckt, Standard gewechselt). */
++        class Server
++        {
++        public:
++            /** Bewusst nie zerstört: Aufrufe beim Beenden (statische Objekte) finden immer einen gültigen Dienst. */
++            static Server& get()
++            {
++                static auto* server = new Server();
++                return *server;
++            }
++
++            Snapshot snapshot()
++            {
++                const ScopedLock sl (mutex);
++                if (! connect())
++                    return {};
++
++                if (dirty.exchange (false))
++                    current = query();
++                return current;
++            }
++
++            bool setDefaultSink (const String& id)
++            {
++                const ScopedLock sl (mutex);
++                if (! connect())
++                    return false;
++
++                Success result { connection.loop };
++                {
++                    const Lock l (connection.loop);
++                    connection.wait (pa_context_set_default_sink (connection.context, id.toRawUTF8(), Success::callback, &result));
++                }
++                dirty = true;
++                return result.ok;
++            }
++
++            /** Modul laden; Nummer oder PA_INVALID_INDEX. */
++            uint32_t load (const char* module, const String& arguments)
++            {
++                const ScopedLock sl (mutex);
++                if (! connect())
++                    return PA_INVALID_INDEX;
++
++                struct Result { pa_threaded_mainloop* loop; uint32_t index = PA_INVALID_INDEX; } result { connection.loop };
++                {
++                    const Lock l (connection.loop);
++                    connection.wait (pa_context_load_module (connection.context, module, arguments.toRawUTF8(),
++                                                             [] (pa_context*, uint32_t index, void* r)
++                                                             {
++                                                                 static_cast<Result*> (r)->index = index;
++                                                                 pa_threaded_mainloop_signal (static_cast<Result*> (r)->loop, 0);
++                                                             }, &result));
++                }
++                dirty = true;
++                if (result.index != PA_INVALID_INDEX)
++                    ownModules.push_back (result.index);
++                return result.index;
++            }
++
++            void unloadOwnModules()
++            {
++                const ScopedLock sl (mutex);
++                if (ownModules.empty() || ! connection.isReady())
++                    return;
++
++                // rückwärts: das Mikrofon hängt am Ausgang
++                for (auto i = ownModules.rbegin(); i != ownModules.rend(); ++i)
++                {
++                    Success result { connection.loop };
++                    const Lock l (connection.loop);
++                    connection.wait (pa_context_unload_module (connection.context, *i, Success::callback, &result));
++                }
++                ownModules.clear();
++                dirty = true;
++            }
++
++            /** Technische Namen aller Quellen (auch Mikrofone aus eigenen Kabeln). */
++            bool hasSource (const String& id)
++            {
++                for (auto& d : snapshot().inputs)
++                    if (d.id == id)
++                        return true;
++                return false;
++            }
++
++            ChangeBroadcaster changes;
++
++        private:
++            struct Success
++            {
++                pa_threaded_mainloop* loop;
++                bool ok = false;
++
++                static void callback (pa_context*, int success, void* self)
++                {
++                    static_cast<Success*> (self)->ok = success != 0;
++                    pa_threaded_mainloop_signal (static_cast<Success*> (self)->loop, 0);
++                }
++            };
++
++            bool connect()
++            {
++                if (connection.isReady())
++                    return true;
++
++                // nicht bei jedem Aufruf neu versuchen (die Oberfläche fragt oft)
++                const auto now = Time::getMillisecondCounter();
++                if (lastAttempt != 0 && now - lastAttempt < 1500)
++                    return false;
++                lastAttempt = now;
++
++                if (! connection.open (applicationName()))
++                    return false;
++
++                dirty = true;
++                const Lock l (connection.loop);
++                pa_context_set_subscribe_callback (connection.context, [] (pa_context*, pa_subscription_event_type_t, uint32_t, void* self)
++                {
++                    static_cast<Server*> (self)->dirty = true;
++                    static_cast<Server*> (self)->changes.sendChangeMessage();
++                }, this);
++
++                if (auto* op = pa_context_subscribe (connection.context, (pa_subscription_mask_t) (PA_SUBSCRIPTION_MASK_SINK | PA_SUBSCRIPTION_MASK_SOURCE | PA_SUBSCRIPTION_MASK_SERVER),
++                                                     nullptr, nullptr))
++                    pa_operation_unref (op);
++                return true;
++            }
++
++            Snapshot query()
++            {
++                struct Collect { pa_threaded_mainloop* loop; Snapshot s; StringArray monitorOf; } c { connection.loop, {}, {} };
++
++                {
++                    const Lock l (connection.loop);
++
++                    connection.wait (pa_context_get_server_info (connection.context, [] (pa_context*, const pa_server_info* i, void* p)
++                    {
++                        auto& data = *static_cast<Collect*> (p);
++                        if (i != nullptr)
++                        {
++                            data.s.defaultOutputId = String::fromUTF8 (i->default_sink_name);
++                            data.s.defaultInputId = String::fromUTF8 (i->default_source_name);
++                        }
++                        pa_threaded_mainloop_signal (data.loop, 0);
++                    }, &c));
++
++                    connection.wait (pa_context_get_sink_info_list (connection.context, [] (pa_context*, const pa_sink_info* i, int end, void* p)
++                    {
++                        auto& data = *static_cast<Collect*> (p);
++                        if (end == 0 && i != nullptr)
++                            data.s.outputs.push_back ({ String::fromUTF8 (i->name), String::fromUTF8 (i->description), i->sample_spec, i->channel_map });
++                        else
++                            pa_threaded_mainloop_signal (data.loop, 0);
++                    }, &c));
++
++                    connection.wait (pa_context_get_source_info_list (connection.context, [] (pa_context*, const pa_source_info* i, int end, void* p)
++                    {
++                        auto& data = *static_cast<Collect*> (p);
++                        if (end == 0 && i != nullptr)
++                        {
++                            data.s.inputs.push_back ({ String::fromUTF8 (i->name), String::fromUTF8 (i->description), i->sample_spec, i->channel_map });
++                            data.monitorOf.add (i->monitor_of_sink_name != nullptr ? String::fromUTF8 (i->monitor_of_sink_name) : String());
++                        }
++                        else
++                            pa_threaded_mainloop_signal (data.loop, 0);
++                    }, &c));
++                }
++
++                // Namen eindeutig machen (zwei gleiche USB-Geräte), Mithör-Quellen nach ihrem Ausgang benennen
++                const auto makeUnique = [] (std::vector<DeviceInfo>& list)
++                {
++                    std::map<String, int> seen;
++                    for (auto& d : list)
++                    {
++                        if (d.name.isEmpty())
++                            d.name = d.id;
++                        if (const int n = ++seen[d.name]; n > 1)
++                            d.name << " (" << n << ")";
++                    }
++                };
++
++                makeUnique (c.s.outputs);
++                for (size_t i = 0; i < c.s.inputs.size(); ++i)
++                    for (auto& out : c.s.outputs)
++                        if (out.id == c.monitorOf[(int) i])
++                            c.s.inputs[i].name = monitorNameOf (out.name);
++                makeUnique (c.s.inputs);
++
++                // echte Eingänge zuerst, dann die Mithör-Quellen
++                std::stable_partition (c.s.inputs.begin(), c.s.inputs.end(), [] (const DeviceInfo& d) { return ! d.id.endsWith (".monitor"); });
++                return c.s;
++            }
++
++            CriticalSection mutex;
++            Connection connection;
++            Snapshot current;
++            std::atomic<bool> dirty { true };
++            uint32 lastAttempt = 0;
++            std::vector<uint32_t> ownModules;
++        };
++
++        //==============================================================================
++        class Device final : public AudioIODevice
++        {
++        public:
++            Device (const String& outputName, const String& inputName)
++                : AudioIODevice (outputName.isNotEmpty() ? outputName : inputName, pulse::typeName), outName (outputName), inName (inputName)
++            {
++                const auto s = Server::get().snapshot();
++                if (const auto* d = s.find (outName, true))   { outInfo = *d; hasOut = true; }
++                if (const auto* d = s.find (inName, false))   { inInfo = *d;  hasIn = true; }
++            }
++
++            ~Device() override { close(); }
++
++            StringArray getOutputChannelNames() override   { return channelNames (outInfo, hasOut); }
++            StringArray getInputChannelNames() override    { return channelNames (inInfo, hasIn); }
++
++            Array<double> getAvailableSampleRates() override
++            {
++                // Der Sounddienst rechnet jede Rate um; die eigene des Geräts steht zuerst (sie wird Standard)
++                Array<double> rates { 44100.0, 48000.0, 88200.0, 96000.0, 176400.0, 192000.0 };
++                rates.addIfNotAlreadyThere (nativeRate());
++                rates.sort();
++                return rates;
++            }
++
++            Array<int> getAvailableBufferSizes() override   { return { 64, 128, 192, 256, 384, 480, 512, 768, 960, 1024, 2048 }; }
++            int getDefaultBufferSize() override             { return 480; }
++
++            String open (const BigInteger& inputs, const BigInteger& outputs, double rate, int buffer) override
++            {
++                close();
++                lastError.clear();
++
++                activeIn = hasIn ? inputs : BigInteger();
++                activeOut = hasOut ? outputs : BigInteger();
++                activeIn.setRange (getInputChannelNames().size(), activeIn.getHighestBit() + 2, false);
++                activeOut.setRange (getOutputChannelNames().size(), activeOut.getHighestBit() + 2, false);
++
++                if (activeIn.isZero() && activeOut.isZero())
++                    return lastError = "The device is no longer available";
++
++                sampleRate = rate > 0.0 ? rate : nativeRate();
++                block = jlimit (32, 8192, buffer > 0 ? buffer : getDefaultBufferSize());
++
++                if (! connection.open (applicationName()))
++                    return lastError = "No connection to the sound server (PulseAudio/PipeWire)";
++
++                String error;
++                if (! activeIn.isZero())
++                    error = connectStream (inStream, inInfo, true);
++                if (error.isEmpty() && ! activeOut.isZero())
++                    error = connectStream (outStream, outInfo, false);
++
++                if (error.isNotEmpty())
++                {
++                    close();
++                    return lastError = error;
++                }
++
++                opened = true;
++                return {};
++            }
++
++            void close() override
++            {
++                stop();
++                opened = false;
++
++                if (connection.loop != nullptr)
++                {
++                    const Lock l (connection.loop);
++                    for (auto** s : { &inStream, &outStream })
++                        if (*s != nullptr)
++                        {
++                            pa_stream_set_state_callback (*s, nullptr, nullptr);
++                            pa_stream_set_read_callback (*s, nullptr, nullptr);
++                            pa_stream_set_write_callback (*s, nullptr, nullptr);
++                            pa_stream_set_underflow_callback (*s, nullptr, nullptr);
++                            pa_stream_disconnect (*s);
++                            pa_stream_unref (*s);
++                            *s = nullptr;
++                        }
++                }
++                connection.close();
++            }
++
++            bool isOpen() override      { return opened; }
++            bool isPlaying() override   { return callback != nullptr && ! broken.load(); }
++
++            void start (AudioIODeviceCallback* c) override
++            {
++                if (! opened || c == nullptr || c == callback)
++                    return;
++                stop();
++
++                const int ins = activeIn.countNumberOfSetBits(), outs = activeOut.countNumberOfSetBits();
++                inBuffer.setSize (jmax (1, ins), block);
++                outBuffer.setSize (jmax (1, outs), block);
++                pendingFrames = 0;
++                xruns = 0;
++                broken = false;
++                c->audioDeviceAboutToStart (this);
++
++                const Lock l (connection.loop);
++                callback = c;
++                if (outStream != nullptr && inStream == nullptr)
++                    pa_mainloop_api_once (pa_threaded_mainloop_get_api (connection.loop),
++                                          [] (pa_mainloop_api*, void* self) { static_cast<Device*> (self)->writable(); }, this);
++                if (inStream != nullptr)
++                    pa_stream_flush (inStream, nullptr, nullptr);
++                for (auto* s : { inStream, outStream })
++                    if (s != nullptr)
++                        if (auto* op = pa_stream_cork (s, 0, nullptr, nullptr))
++                            pa_operation_unref (op);
++            }
++
++            void stop() override
++            {
++                AudioIODeviceCallback* old = nullptr;
++                if (connection.loop != nullptr)
++                {
++                    // mit der Sperre läuft gerade kein Rückruf mehr
++                    const Lock l (connection.loop);
++                    std::swap (old, callback);
++                    for (auto* s : { inStream, outStream })
++                        if (s != nullptr && PA_STREAM_IS_GOOD (pa_stream_get_state (s)))
++                            if (auto* op = pa_stream_cork (s, 1, nullptr, nullptr))
++                                pa_operation_unref (op);
++                }
++                if (old != nullptr)
++                    old->audioDeviceStopped();
++            }
++
++            String getLastError() override                    { return lastError; }
++            int getCurrentBufferSizeSamples() override        { return block; }
++            double getCurrentSampleRate() override            { return sampleRate; }
++            int getCurrentBitDepth() override                 { return 32; }
++            BigInteger getActiveOutputChannels() const override   { return activeOut; }
++            BigInteger getActiveInputChannels() const override    { return activeIn; }
++            int getOutputLatencyInSamples() override          { return latencyOf (outStream, 2 * block); }
++            int getInputLatencyInSamples() override           { return latencyOf (inStream, block); }
++            int getXRunCount() const noexcept override        { return xruns.load(); }
++
++            const String outName, inName;
++
++        private:
++            static StringArray channelNames (const DeviceInfo& d, bool exists)
++            {
++                StringArray names;
++                if (exists)
++                    for (int i = 0; i < d.map.channels; ++i)
++                        names.add (String::fromUTF8 (pa_channel_position_to_pretty_string (d.map.map[i])));
++                return names;
++            }
++
++            double nativeRate() const
++            {
++                const auto rate = hasOut ? outInfo.spec.rate : hasIn ? inInfo.spec.rate : 0u;
++                return rate > 0 ? (double) rate : 48000.0;
++            }
++
++            String connectStream (pa_stream*& stream, const DeviceInfo& info, bool record)
++            {
++                const Lock l (connection.loop);
++                pa_sample_spec spec { PA_SAMPLE_FLOAT32NE, (uint32_t) roundToInt (sampleRate), (uint8_t) info.map.channels };
++                stream = pa_stream_new (connection.context, record ? "Input" : "Output", &spec, &info.map);
++                if (stream == nullptr)
++                    return String (pa_strerror (pa_context_errno (connection.context)));
++
++                const auto bytes = (uint32_t) (block * (int) pa_frame_size (&spec));
++                pa_buffer_attr attr;
++                attr.maxlength = (uint32_t) -1;
++                attr.tlength = 3 * bytes;   // bei 10-ms-Blöcken 30 ms: ohne Echtzeit-Rechte braucht der Thread etwas Luft
++                attr.prebuf = bytes;
++                attr.minreq = bytes;
++                attr.fragsize = bytes;
++
++                pa_stream_set_state_callback (stream, [] (pa_stream* s, void* self) { static_cast<Device*> (self)->stateChanged (s); }, this);
++
++                // DONT_MOVE: verschwindet das Gerät, soll der Strom enden statt still auf ein anderes umzuziehen
++                const auto flags = (pa_stream_flags_t) (PA_STREAM_START_CORKED | PA_STREAM_ADJUST_LATENCY | PA_STREAM_DONT_MOVE
++                                                        | PA_STREAM_INTERPOLATE_TIMING | PA_STREAM_AUTO_TIMING_UPDATE);
++                int result;
++                if (record)
++                {
++                    pa_stream_set_read_callback (stream, [] (pa_stream*, size_t, void* self) { static_cast<Device*> (self)->readable(); }, this);
++                    result = pa_stream_connect_record (stream, info.id.toRawUTF8(), &attr, flags);
++                }
++                else
++                {
++                    if (activeIn.isZero())
++                        pa_stream_set_write_callback (stream, [] (pa_stream*, size_t, void* self) { static_cast<Device*> (self)->writable(); }, this);
++                    pa_stream_set_underflow_callback (stream, [] (pa_stream*, void* self) { ++static_cast<Device*> (self)->xruns; }, this);
++                    result = pa_stream_connect_playback (stream, info.id.toRawUTF8(), &attr, flags, nullptr, nullptr);
++                }
++
++                while (result == 0 && pa_stream_get_state (stream) == PA_STREAM_CREATING)
++                    pa_threaded_mainloop_wait (connection.loop);
++
++                if (result < 0 || pa_stream_get_state (stream) != PA_STREAM_READY)
++                    return String (pa_strerror (pa_context_errno (connection.context)));
++                return {};
++            }
++
++            void stateChanged (pa_stream* s)
++            {
++                if (! PA_STREAM_IS_GOOD (pa_stream_get_state (s)) && ! broken.exchange (true) && callback != nullptr)
++                    callback->audioDeviceError ("The device was disconnected");
++                pa_threaded_mainloop_signal (connection.loop, 0);
++            }
++
++            /** Audio-Thread soll vor der Oberfläche drankommen. Ohne die Rechte dafür bleibt alles, wie es ist. */
++            void raisePriority()
++            {
++                if (priorityRaised)
++                    return;
++                priorityRaised = true;
++                sched_param param {};
++                param.sched_priority = 10;
++                pthread_setschedparam (pthread_self(), SCHED_RR | SCHED_RESET_ON_FORK, &param);
++            }
++
++            void process (int frames)
++            {
++                const int ins = activeIn.countNumberOfSetBits(), outs = activeOut.countNumberOfSetBits();
++                outBuffer.clear();
++                callback->audioDeviceIOCallbackWithContext (inBuffer.getArrayOfReadPointers(), ins, outBuffer.getArrayOfWritePointers(), outs, frames, {});
++            }
++
++            void sendOutput (int frames)
++            {
++                const int channels = outInfo.map.channels;
++                interleaved.resize ((size_t) (frames * channels));
++                std::fill (interleaved.begin(), interleaved.end(), 0.0f);
++                int source = 0;
++                for (int c = 0; c < channels; ++c)
++                    if (activeOut[c])
++                    {
++                        const auto* from = outBuffer.getReadPointer (source++);
++                        for (int i = 0; i < frames; ++i)
++                            interleaved[(size_t) (i * channels + c)] = from[i];
++                    }
++                pa_stream_write (outStream, interleaved.data(), interleaved.size() * sizeof (float), nullptr, 0, PA_SEEK_RELATIVE);
++            }
++
++            void writable()
++            {
++                if (callback == nullptr)
++                    return;   // noch nicht gestartet; start() stößt den ersten Block selbst an
++                raisePriority();
++                const auto bytes = (size_t) (block * outInfo.map.channels) * sizeof (float);
++                for (int guard = 0; guard < 16; ++guard)
++                {
++                    const auto space = pa_stream_writable_size (outStream);
++                    if (space == (size_t) -1 || space < bytes)
++                        return;
++
++                    process (block);
++                    sendOutput (block);
++                }
++            }
++
++            void readable()
++            {
++                raisePriority();
++                const int channels = inInfo.map.channels;
++
++                while (pa_stream_readable_size (inStream) > 0 && pa_stream_readable_size (inStream) != (size_t) -1)
++                {
++                    const void* data = nullptr;
++                    size_t bytes = 0;
++                    if (pa_stream_peek (inStream, &data, &bytes) < 0 || bytes == 0)
++                        return;
++
++                    const int frames = (int) (bytes / sizeof (float)) / channels;
++                    const auto* samples = static_cast<const float*> (data);   // nullptr = Lücke, zählt als Stille
++
++                    if (callback != nullptr)
++                        for (int i = 0; i < frames; ++i)
++                        {
++                            int target = 0;
++                            for (int c = 0; c < channels; ++c)
++                                if (activeIn[c])
++                                    inBuffer.setSample (target++, pendingFrames, samples != nullptr ? samples[i * channels + c] : 0.0f);
++
++                            if (++pendingFrames == block)
++                            {
++                                pendingFrames = 0;
++                                process (block);
++                                if (outStream != nullptr)
++                                    sendAfterInput();
++                            }
++                        }
++                    pa_stream_drop (inStream);
++                }
++            }
++
++            /** Ein- und Ausgang laufen mit eigenem Takt: hat sich zu viel angesammelt, einen Block auslassen. */
++            void sendAfterInput()
++            {
++                pa_usec_t latency = 0;
++                int negative = 0;
++                if (pa_stream_get_latency (outStream, &latency, &negative) == 0 && negative == 0
++                    && (double) latency * 1.0e-6 * sampleRate > 6.0 * block + 0.06 * sampleRate)
++                {
++                    ++xruns;
++                    return;
++                }
++                sendOutput (block);
++            }
++
++            int latencyOf (pa_stream* s, int fallback)
++            {
++                if (s == nullptr || connection.loop == nullptr)
++                    return 0;
++
++                // aus dem Audio-Rückruf heraus ist die Sperre schon unsere
++                const bool inside = pa_threaded_mainloop_in_thread (connection.loop) != 0;
++                if (! inside)
++                    pa_threaded_mainloop_lock (connection.loop);
++                pa_usec_t latency = 0;
++                int negative = 0;
++                const bool ok = pa_stream_get_latency (s, &latency, &negative) == 0 && negative == 0;
++                if (! inside)
++                    pa_threaded_mainloop_unlock (connection.loop);
++                return ok ? jmax (block, roundToInt ((double) latency * 1.0e-6 * sampleRate)) : fallback;
++            }
++
++            DeviceInfo outInfo, inInfo;
++            bool hasOut = false, hasIn = false, opened = false, priorityRaised = false;
++            Connection connection;
++            pa_stream* inStream = nullptr;
++            pa_stream* outStream = nullptr;
++            AudioIODeviceCallback* callback = nullptr;
++            BigInteger activeIn, activeOut;
++            double sampleRate = 48000.0;
++            int block = 480, pendingFrames = 0;
++            AudioBuffer<float> inBuffer, outBuffer;
++            std::vector<float> interleaved;
++            std::atomic<int> xruns { 0 };
++            std::atomic<bool> broken { false };
++            String lastError;
++
++            JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (Device)
++        };
++
++        //==============================================================================
++        class DeviceType final : public AudioIODeviceType, private ChangeListener
++        {
++        public:
++            explicit DeviceType (bool withMonitors) : AudioIODeviceType (pulse::typeName), monitors (withMonitors)   { Server::get().changes.addChangeListener (this); }
++            ~DeviceType() override                        { Server::get().changes.removeChangeListener (this); }
++
++            void scanForDevices() override
++            {
++                snapshot = visibleSnapshot();
++                signature = makeSignature (snapshot);
++            }
++
++            StringArray getDeviceNames (bool wantInputs) const override
++            {
++                StringArray names;
++                for (auto& d : wantInputs ? snapshot.inputs : snapshot.outputs)
++                    names.add (d.name);
++                return names;
++            }
++
++            int getDefaultDeviceIndex (bool forInput) const override
++            {
++                const auto& list = forInput ? snapshot.inputs : snapshot.outputs;
++                const auto& id = forInput ? snapshot.defaultInputId : snapshot.defaultOutputId;
++                for (size_t i = 0; i < list.size(); ++i)
++                    if (list[i].id == id)
++                        return (int) i;
++                return 0;
++            }
++
++            int getIndexOfDevice (AudioIODevice* device, bool asInput) const override
++            {
++                if (auto* d = dynamic_cast<Device*> (device))
++                    return getDeviceNames (asInput).indexOf (asInput ? d->inName : d->outName);
++                return -1;
++            }
++
++            bool hasSeparateInputsAndOutputs() const override   { return true; }
++
++            AudioIODevice* createDevice (const String& outputName, const String& inputName) override
++            {
++                const auto s = Server::get().snapshot();
++                const bool out = s.find (outputName, true) != nullptr, in = s.find (inputName, false) != nullptr;
++                return out || in ? new Device (out ? outputName : String(), in ? inputName : String()) : nullptr;
++            }
++
++        private:
++            /** Ohne das Mikrofon, das Vocal Chain selbst anlegt (als Eingang gewählt wäre es eine Rückkopplung). */
++            Snapshot visibleSnapshot() const
++            {
++                auto s = Server::get().snapshot();
++                s.inputs.erase (std::remove_if (s.inputs.begin(), s.inputs.end(), [this] (const DeviceInfo& d)
++                                                { return (d.id.startsWith ("faderhaus_") && d.id.endsWith ("_mic")) || (! monitors && d.id.endsWith (".monitor")); }), s.inputs.end());
++                return s;
++            }
++
++            static String makeSignature (const Snapshot& s)
++            {
++                String t = s.defaultOutputId + "|" + s.defaultInputId;
++                for (auto* list : { &s.outputs, &s.inputs })
++                    for (auto& d : *list)
++                        t << "\n" << d.id << "\t" << d.name << "\t" << (int) d.spec.rate;
++                return t;
++            }
++
++            void changeListenerCallback (ChangeBroadcaster*) override
++            {
++                // Lautstärke und Zustand ändern sich ständig: nur melden, was die Liste betrifft
++                const auto now = visibleSnapshot();
++                if (makeSignature (now) != signature)
++                {
++                    snapshot = now;
++                    signature = makeSignature (now);
++                    callDeviceChangeListeners();
++                }
++            }
++
++            const bool monitors;
++            Snapshot snapshot;
++            String signature;
++        };
++
++        String quoted (const String& name)   { return "device.description=\"" + name + "\""; }
++    }
++
++    //==============================================================================
++    std::unique_ptr<AudioIODeviceType> createDeviceType (bool withMonitors)   { return std::make_unique<DeviceType> (withMonitors); }
++
++    String monitorNameOf (const String& outputName)         { return outputName + " Monitor"; }
++
++    String defaultOutputName()
++    {
++        const auto s = Server::get().snapshot();
++        for (auto& d : s.outputs)
++            if (d.id == s.defaultOutputId)
++                return d.name;
++        return {};
++    }
++
++    double deviceRate (const String& name, bool isOutput)
++    {
++        const auto s = Server::get().snapshot();
++        const auto* d = s.find (name, isOutput);
++        return d != nullptr ? (double) d->spec.rate : 0.0;
++    }
++
++    bool setDefaultOutput (const String& name)
++    {
++        const auto s = Server::get().snapshot();
++        const auto* d = s.find (name, true);
++        return d != nullptr && Server::get().setDefaultSink (d->id);
++    }
++
++    bool createCable (const String& id, const String& outputName, const String& microphoneName)
++    {
++        auto& server = Server::get();
++
++        const auto exists = [&server, &id]
++        {
++            for (auto& d : server.snapshot().outputs)
++                if (d.id == id)
++                    return true;
++            return false;
++        };
++
++        if (! exists())
++            server.load ("module-null-sink", "sink_name=" + id + " rate=48000 channels=2 sink_properties='" + quoted (outputName) + "'");
++        if (! exists())
++            return false;
++
++        if (microphoneName.isNotEmpty() && ! server.hasSource (id + "_mic"))
++            server.load ("module-remap-source", "master=" + id + ".monitor source_name=" + id + "_mic source_properties='" + quoted (microphoneName) + "'");
++        return microphoneName.isEmpty() || server.hasSource (id + "_mic");
++    }
++
++    void removeCables()   { Server::get().unloadOwnModules(); }
++}
++
++#endif
+diff --git a/Source/PulseAudioDevices.h b/Source/PulseAudioDevices.h
+new file mode 100644
+index 0000000..626959e
+--- /dev/null
++++ b/Source/PulseAudioDevices.h
+@@ -0,0 +1,40 @@
++#pragma once
++
++#include <juce_audio_devices/juce_audio_devices.h>
++
++/** Linux: Audiogeräte über PulseAudio (auch PipeWire, das denselben Dienst anbietet) - Gegenstück zu WASAPI im
++    gemeinsamen Modus. Jeder Ausgang und Eingang des Desktops ist ein eigenes Gerät mit seinem Namen aus den
++    Soundeinstellungen; andere Programme benutzen die Geräte gleichzeitig weiter. (JUCE selbst kennt nur ALSA und JACK:
++    dort sind die Geräte entweder belegt oder heißen alle "default".)
++
++    Dazu eigene virtuelle Kabel: unter Windows muss man VB-CABLE installieren, hier legt die App sie selbst an und
++    räumt sie beim Beenden wieder weg.
++
++    Diese Datei ist in Vocal Chain und Audio Splitter gleich. */
++namespace pulse
++{
++    constexpr const char* typeName = "PulseAudio / PipeWire";
++
++    /** withMonitors: auch die Quellen anbieten, die einen Ausgang mithören (Audio Splitter ja, Vocal Chain nein). */
++    std::unique_ptr<juce::AudioIODeviceType> createDeviceType (bool withMonitors);
++
++    /** Name des Standard-Ausgangs, leer wenn kein Sounddienst läuft. */
++    juce::String defaultOutputName();
++
++    /** Abtastrate, mit der das Gerät gerade läuft; 0 = nicht gefunden. */
++    double deviceRate (const juce::String& name, bool isOutput);
++
++    /** Den Ausgang zum Standard machen (alle Programme spielen dann dorthin). */
++    bool setDefaultOutput (const juce::String& name);
++
++    /** Name der Aufnahmequelle, die mithört, was der Ausgang spielt. */
++    juce::String monitorNameOf (const juce::String& outputName);
++
++    /** Virtueller Ausgang mit dem angezeigten Namen; id ist der technische Name ("faderhaus_splitter").
++        Mit microphoneName entsteht zusätzlich ein Mikrofon dieses Namens, das weitergibt, was der Ausgang bekommt.
++        Gibt es ihn schon, wird er weiterbenutzt. */
++    bool createCable (const juce::String& id, const juce::String& outputName, const juce::String& microphoneName = {});
++
++    /** Selbst angelegte Kabel wieder entfernen (beim Beenden). */
++    void removeCables();
++}
+diff --git a/Source/SplitterEngine.cpp b/Source/SplitterEngine.cpp
+index ab1dfb1..d4048fc 100644
+--- a/Source/SplitterEngine.cpp
++++ b/Source/SplitterEngine.cpp
+@@ -1,5 +1,6 @@
+ #include "SplitterEngine.h"
+ #include "Platform.h"
++#include "PulseAudioDevices.h"
+ #include "Lang.h"
+ #include <map>
+ 
+@@ -284,7 +285,13 @@ void SplitterEngine::startDemo (DemoScene scene)
+ //==============================================================================
+ SplitterEngine::SplitterEngine()
+ {
++   #if JUCE_LINUX
++    // eigener virtueller Ausgang statt "Hi-Fi Cable": was dorthin gespielt wird, verteilt die App
++    pulse::createCable ("faderhaus_splitter", "Audio Splitter Cable");
++    deviceType = pulse::createDeviceType (true);
++   #else
+     deviceType.reset (AudioIODeviceType::createAudioIODeviceType_WASAPI (WASAPIDeviceMode::shared));
++   #endif
+ 
+     if (deviceType != nullptr)
+     {
+@@ -317,6 +324,10 @@ void SplitterEngine::shutdown()
+             o->device->close();
+             o->device = nullptr;
+         }
++
++   #if JUCE_LINUX
++    pulse::removeCables();
++   #endif
+ }
+ 
+ //==============================================================================
+@@ -347,14 +358,14 @@ bool SplitterEngine::looksLikeVirtualCable (const String& name)
+ 
+ String SplitterEngine::suggestSource (const StringArray& names)
+ {
+-    for (auto* preferred : { "Hi-Fi Cable", "CABLE-A", "CABLE-B", "CABLE-C", "CABLE-D" })
++    for (auto* preferred : { "Audio Splitter Cable", "Hi-Fi Cable", "CABLE-A", "CABLE-B", "CABLE-C", "CABLE-D" })
+         for (auto& n : names)
+             if (n.containsIgnoreCase (preferred))
+                 return n;
+ 
+     // irgendein anderes virtuelles Kabel - aber nicht das normale VB-CABLE (das ist für Vocal Chain/Discord)
+     for (auto& n : names)
+-        if (looksLikeVirtualCable (n) && ! n.containsIgnoreCase ("VB-Audio Virtual Cable"))
++        if (looksLikeVirtualCable (n) && ! n.containsIgnoreCase ("VB-Audio Virtual Cable") && ! n.containsIgnoreCase ("Vocal Chain"))
+             return n;
+ 
+     return {};
+@@ -368,6 +379,11 @@ bool SplitterEngine::isSourceLoopback (const String& outputName) const
+     if (sourceName.isEmpty())
+         return false;
+ 
++   #if JUCE_LINUX
++    if (sourceName == pulse::monitorNameOf (outputName))
++        return true;   // die Quelle hört genau diesen Ausgang mit
++   #endif
++
+     const auto a = bracketPart (sourceName), b = bracketPart (outputName);
+     return a.isNotEmpty() && a == b && looksLikeVirtualCable (sourceName);
+ }
+@@ -709,6 +725,13 @@ void SplitterEngine::maintainDevices()
+     if (deviceType == nullptr || demo != nullptr)
+         return;
+ 
++   #if JUCE_LINUX
++    // Sounddienst kam erst später oder wurde neu gestartet: Ausgang wieder anlegen
++    if (! deviceType->getDeviceNames (false).contains ("Audio Splitter Cable")
++        && pulse::createCable ("faderhaus_splitter", "Audio Splitter Cable"))
++        deviceType->scanForDevices();
++   #endif
++
+     bool changed = false;
+     const auto now = Time::getMillisecondCounterHiRes();
+ 

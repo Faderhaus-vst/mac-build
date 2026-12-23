@@ -1,0 +1,129 @@
+diff --git a/Source/RoomLink.cpp b/Source/RoomLink.cpp
+index d1512db..bc634b4 100644
+--- a/Source/RoomLink.cpp
++++ b/Source/RoomLink.cpp
+@@ -12,6 +12,10 @@
+  #define WIN32_LEAN_AND_MEAN
+  #define NOMINMAX
+  #include <windows.h>
++#elif defined (__linux__)
++ #include <fcntl.h>
++ #include <sys/mman.h>
++ #include <unistd.h>
+ #endif
+ 
+ namespace r3d
+@@ -91,6 +95,19 @@ namespace r3d
+                 CloseHandle (handle);
+             }
+         }
++       #elif defined (__linux__)
++        // gemeinsamer Speicher dieses Benutzers (/dev/shm), neu angelegt mit Nullen gefüllt
++        const int fd = shm_open (("/" + key + "-" + std::to_string (getuid())).c_str(), O_RDWR | O_CREAT | O_CLOEXEC, 0600);
++        if (fd >= 0)
++        {
++            if (ftruncate (fd, (off_t) sizeof (Block)) == 0)
++                if (void* view = mmap (nullptr, sizeof (Block), PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0); view != MAP_FAILED)
++                {
++                    block = static_cast<Block*> (view);
++                    shared = true;
++                }
++            close (fd);
++        }
+        #endif
+ 
+         if (block == nullptr)
+@@ -112,6 +129,8 @@ namespace r3d
+         const auto seed = (uint64_t) nowMs() * 2654435761u ^ (uint64_t) (uintptr_t) this ^ ((uint64_t) counter.fetch_add (7919) << 20);
+        #ifdef _WIN32
+         instanceId = (uint32_t) (seed ^ ((uint64_t) GetCurrentProcessId() << 12) ^ (seed >> 29));
++       #elif defined (__linux__)
++        instanceId = (uint32_t) (seed ^ ((uint64_t) getpid() << 12) ^ (seed >> 29));
+        #else
+         instanceId = (uint32_t) (seed ^ (seed >> 29));
+        #endif
+@@ -136,6 +155,9 @@ namespace r3d
+             UnmapViewOfFile (block);
+             CloseHandle (static_cast<HANDLE> (mapping));
+         }
++       #elif defined (__linux__)
++        if (shared)
++            munmap (block, sizeof (Block));
+        #endif
+     }
+ 
+diff --git a/Tools/Scenes.cpp b/Tools/Scenes.cpp
+index f02a3bf..712d54a 100644
+--- a/Tools/Scenes.cpp
++++ b/Tools/Scenes.cpp
+@@ -26,7 +26,11 @@ namespace
+         juce::String view;
+         if (perspective) view << "3d ";
+         if (hallPage)    view << "reverb";
++       #ifdef _WIN32
+         _putenv_s ("PB_DEMO_VIEW", view.isEmpty() ? "top" : view.toRawUTF8());
++       #else
++        setenv ("PB_DEMO_VIEW", view.isEmpty() ? "top" : view.toRawUTF8(), 1);
++       #endif
+         std::unique_ptr<juce::AudioProcessorEditor> editor (processor.createEditorAndMakeActive());
+         if (editor == nullptr)
+             return;
+diff --git a/Tools/SyncCheck.cpp b/Tools/SyncCheck.cpp
+index 88d931e..f140a96 100644
+--- a/Tools/SyncCheck.cpp
++++ b/Tools/SyncCheck.cpp
+@@ -7,9 +7,14 @@
+ #include "RoomView.h"
+ #include "PbTest.h"
+ 
+-#define WIN32_LEAN_AND_MEAN
+-#define NOMINMAX
+-#include <windows.h>
++#ifdef _WIN32
++ #define WIN32_LEAN_AND_MEAN
++ #define NOMINMAX
++ #include <windows.h>
++#elif defined (__linux__)
++ #include <juce_events/juce_events.h>
++ namespace juce::detail { bool dispatchNextMessageOnSystemQueue (bool); }   // Ereignisschleife von JUCE unter Linux
++#endif
+ 
+ juce::AudioProcessor* JUCE_CALLTYPE createPluginFilter();
+ 
+@@ -44,6 +49,7 @@ namespace
+         const auto end = juce::Time::getMillisecondCounter() + (juce::uint32) milliseconds;
+         while (juce::Time::getMillisecondCounter() < end)
+         {
++           #ifdef _WIN32
+             MSG msg;
+             while (PeekMessageW (&msg, nullptr, 0, 0, PM_REMOVE))
+             {
+@@ -51,6 +57,10 @@ namespace
+                 DispatchMessageW (&msg);
+             }
+             Sleep (2);
++           #else
++            while (juce::detail::dispatchNextMessageOnSystemQueue (true)) {}
++            juce::Thread::sleep (2);
++           #endif
+         }
+     }
+ 
+diff --git a/kit/FhPro.cpp b/kit/FhPro.cpp
+index 0e46d13..ba5bdb4 100644
+--- a/kit/FhPro.cpp
++++ b/kit/FhPro.cpp
+@@ -94,10 +94,10 @@ namespace pb::pro
+             t.dark = false;
+             t.bgTop = Colour (0xfffafafb);   t.bgBottom = Colour (0xffeceef1);
+             t.text = Colour (0xff202327);    t.muted = Colour (0xff50565e);     t.faint = Colour (0xff666c75);
+-            t.line = ink (0.09f);            t.line2 = ink (0.16f);             t.grid = ink (0.055f);     t.grid2 = ink (0.11f);
+-            t.ctrl = ink (0.05f);            t.ctrlHi = Colours::white;         t.track = ink (0.10f);
++            t.line = pro::ink (0.09f);            t.line2 = pro::ink (0.16f);             t.grid = pro::ink (0.055f);     t.grid2 = pro::ink (0.11f);
++            t.ctrl = pro::ink (0.05f);            t.ctrlHi = Colours::white;         t.track = pro::ink (0.10f);
+             t.capHi = Colours::white;        t.capLo = Colour (0xffdadde2);     t.capEdge = Colour (0xffb9bec5);
+-            t.capRing = ink (0.06f);         t.groove = Colour (0xff202327);    t.tick = ink (0.20f);
++            t.capRing = pro::ink (0.06f);         t.groove = Colour (0xff202327);    t.tick = pro::ink (0.20f);
+             t.ink = Colours::white;          t.panel = white (0.75f);
+             t.footBg = white (0.55f);
+             t.chipBg = Colours::white;       t.glowBase = Colour (0xffeceef1);

@@ -1,0 +1,2180 @@
+{
+  "version": 1,
+  "collections": [
+    {
+      "id": "essentials",
+      "name": "Essentials",
+      "order": 1,
+      "description": "Die Grundausstattung: Dynamik, EQ, Filter, Modulation, Delay, Hall und Werkzeuge für jeden Mix.",
+      "description_en": "The basics: dynamics, EQ, filters, modulation, delay, reverb and tools for every mix."
+    },
+    {
+      "id": "advanced",
+      "name": "Advanced",
+      "order": 2,
+      "description": "Die großen Brüder der Essentials: mehr Regler, mehr Tiefe, für den letzten Schliff.",
+      "description_en": "The big siblings of the Essentials: more controls, more depth, for the final polish."
+    },
+    {
+      "id": "vintage",
+      "name": "Vintage",
+      "order": 3,
+      "description": "Charakter statt Klinik: Tape, Vinyl und alte Geräte mit Patina.",
+      "description_en": "Character instead of clinical: tape, vinyl and old gear with patina."
+    },
+    {
+      "id": "vocal-essentials",
+      "name": "Vocals",
+      "order": 4,
+      "description": "Alles für saubere Vocals: Kompressor, Gate, Limiter, De-Esser und Entrauschen.",
+      "description_en": "Everything for clean vocals: compressor, gate, limiter, de-esser and denoising.",
+      "name_en": "Vocals"
+    },
+    {
+      "id": "vocal-advanced",
+      "name": "Vocal Advanced",
+      "order": 5,
+      "description": "Die ganze Gesangskette: alle Module von FH Vocal Strip, einzeln und als Bündel.",
+      "description_en": "The whole vocal chain: every module of FH Vocal Strip, on its own and as a bundle."
+    },
+    {
+      "id": "mixing-essentials",
+      "name": "Mixing",
+      "order": 6,
+      "description": "Das Werkzeug für den Mix: EQ, Kompressor, Gate, De-Esser, Transienten, Sättigung, Stereo, Hall und Delay.",
+      "description_en": "The toolkit for mixing: EQ, compressor, gate, de-esser, transients, saturation, stereo, reverb and delay.",
+      "name_en": "Mixing"
+    },
+    {
+      "id": "mastering-essentials",
+      "name": "Mastering",
+      "order": 7,
+      "description": "Für den letzten Schritt: die großen Versionen für EQ, Multiband, Kompressor, Sättigung, Stereo, Transienten und Limiter.",
+      "description_en": "For the final step: the big versions for EQ, multiband, compressor, saturation, stereo, transients and limiter.",
+      "name_en": "Mastering"
+    },
+    {
+      "id": "instruments",
+      "name": "Instrumente",
+      "name_en": "Instruments",
+      "order": 8,
+      "description": "Zum Spielen: Critter Band macht deine Stimme zum MIDI-Keyboard, FH Mixer mischt zwei Klänge zu einem Instrument.",
+      "description_en": "Made to play: Critter Band turns your voice into a MIDI keyboard, FH Mixer blends two sounds into an instrument."
+    },
+    {
+      "id": "more",
+      "name": "Weiteres",
+      "name_en": "More",
+      "order": 9,
+      "description": "Spaß-Plugins und besondere Effekte, die in keine Schublade passen.",
+      "description_en": "Fun plugins and special effects that don't fit in any box."
+    },
+    {
+      "id": "apps",
+      "name": "Apps",
+      "name_en": "Apps",
+      "order": 10,
+      "description": "Eigenständige Programme neben der DAW: Vocal Chain, Audio Splitter und Critter Band.",
+      "description_en": "Standalone programs next to your DAW: Vocal Chain, Audio Splitter and Critter Band."
+    }
+  ],
+  "categories": [
+    {
+      "key": "dyn",
+      "name": "Dynamik",
+      "name_en": "Dynamics",
+      "flFolder": "Dynamics",
+      "order": 1
+    },
+    {
+      "key": "eq",
+      "name": "Filter & EQ",
+      "name_en": "Filter & EQ",
+      "flFolder": "Filter",
+      "order": 2
+    },
+    {
+      "key": "dist",
+      "name": "Verzerrung",
+      "name_en": "Distortion",
+      "flFolder": "Distortion",
+      "order": 3
+    },
+    {
+      "key": "mod",
+      "name": "Modulation",
+      "name_en": "Modulation",
+      "flFolder": "Flanger",
+      "order": 4
+    },
+    {
+      "key": "time",
+      "name": "Delay & Hall",
+      "name_en": "Delay & Reverb",
+      "flFolder": "Delay reverb",
+      "order": 5
+    },
+    {
+      "key": "pitch",
+      "name": "Pitch & Effekte",
+      "name_en": "Pitch & Effects",
+      "flFolder": "Misc",
+      "order": 6
+    },
+    {
+      "key": "util",
+      "name": "Stereo & Utility",
+      "name_en": "Stereo & Utility",
+      "flFolder": "Gain",
+      "order": 7
+    },
+    {
+      "key": "tool",
+      "name": "Werkzeuge & Apps",
+      "name_en": "Tools & Apps",
+      "flFolder": "",
+      "order": 8
+    }
+  ],
+  "products": [
+    {
+      "id": "vocal-chain",
+      "name": "Vocal Chain",
+      "description": "VST-Host für deine Vocal Chain: Presets, Fader mit Pegelanzeige, Abhören und VB-CABLE-Ausgang.",
+      "description_en": "VST host for your vocal chain: presets, faders with level meters, monitoring and VB-CABLE output.",
+      "repo": "Faderhaus-vst/vocal-chain",
+      "category": "Werkzeuge & Apps",
+      "collections": [
+        "apps"
+      ],
+      "logo": "Resources/icon.svg",
+      "colour": "#4fc3f7",
+      "app": {
+        "asset": "VocalChain.exe",
+        "folder": "Vocal Chain",
+        "exe": "Vocal Chain.exe"
+      }
+    },
+    {
+      "id": "audio-splitter",
+      "name": "Audio Splitter",
+      "description": "Spielt deinen PC-Sound gleichzeitig auf mehreren Geräten ab (über Hi-Fi Cable), mit Taktausgleich, Lautstärke und Versatz pro Gerät.",
+      "description_en": "Plays your PC audio on several devices at once (via Hi-Fi Cable), with clock drift correction, volume and offset per device.",
+      "repo": "Faderhaus-vst/audio-splitter",
+      "category": "Werkzeuge & Apps",
+      "collections": [
+        "apps"
+      ],
+      "logo": "Resources/icon.svg",
+      "colour": "#36d6c3",
+      "app": {
+        "asset": "AudioSplitter.exe",
+        "folder": "Audio Splitter",
+        "exe": "Audio Splitter.exe"
+      }
+    },
+    {
+      "id": "vocal-denoise",
+      "name": "FH Vocal Denoise",
+      "description": "Lernt das Grundrauschen deines Mikrofons und entfernt es, mit 11,6 ms Latenz.",
+      "description_en": "Learns your microphone's noise floor and removes it, with 11.6 ms latency.",
+      "repo": "Faderhaus-vst/fh-vocal-denoise",
+      "category": "Pitch & Effekte",
+      "collections": [
+        "vocal-essentials",
+        "vocal-advanced"
+      ],
+      "logo": "Resources/logo.svg",
+      "icon": "icons/v1/vocal-denoise.svg",
+      "colour": "#ffa04d",
+      "vst3": {
+        "asset": "FHVocalDenoise.vst3.zip",
+        "bundle": "FH Vocal Denoise.vst3",
+        "oldBundles": [
+          "Vocal Denoise.vst3",
+          "PB Vocal Denoise.vst3"
+        ]
+      }
+    },
+    {
+      "id": "vocal-limiter",
+      "name": "FH Vocal Limiter",
+      "description": "Brickwall-Limiter mit 1 ms Latenz (einstellbar 0,1-5 ms) - kein Sample geht über die Ceiling.",
+      "description_en": "Brickwall limiter with 1 ms latency (adjustable 0.1-5 ms) - no sample goes over the ceiling.",
+      "repo": "Faderhaus-vst/fh-vocal-limiter",
+      "category": "Dynamik",
+      "collections": [
+        "vocal-essentials",
+        "vocal-advanced"
+      ],
+      "logo": "Resources/logo.svg",
+      "icon": "icons/v1/vocal-limiter.svg",
+      "colour": "#4cd18a",
+      "vst3": {
+        "asset": "FHVocalLimiter.vst3.zip",
+        "bundle": "FH Vocal Limiter.vst3",
+        "oldBundles": [
+          "Vocal Limiter.vst3",
+          "PB Vocal Limiter.vst3"
+        ]
+      }
+    },
+    {
+      "id": "microwave",
+      "name": "FH Microwave",
+      "description": "Distortion mit fünf Modi in einer Achtziger-Mikrowelle: Clipper, Fast Dist, Tube Amp, Thermal Clip, Blackout.",
+      "description_en": "Distortion with five modes in an eighties microwave: Clipper, Fast Dist, Tube Amp, Thermal Clip, Blackout.",
+      "repo": "Faderhaus-vst/fh-microwave",
+      "category": "Verzerrung",
+      "collections": [
+        "more"
+      ],
+      "logo": "assets/logo.svg",
+      "icon": "icons/v1/microwave.svg",
+      "colour": "#ff5b4f",
+      "vst3": {
+        "asset": "FHMicrowave.vst3.zip",
+        "bundle": "FH Microwave.vst3",
+        "oldBundles": [
+          "Microwave.vst3"
+        ]
+      },
+      "standalone": {
+        "asset": "FHMicrowave-Standalone.zip",
+        "folder": "FH Microwave",
+        "exe": "FH Microwave.exe"
+      }
+    },
+    {
+      "id": "shufflefx",
+      "name": "FH ShuffleFX",
+      "description": "Würfelt per Seed eine bunte, gut klingende Effektkette (Time, Shaper, Delay, Reverb, Filter, Farbeffekte ...) - Module sperren, alles editierbar.",
+      "description_en": "Rolls a colourful, good-sounding effect chain from a seed (time, shaper, delay, reverb, filter, colour effects ...) - lock modules, everything editable.",
+      "repo": "Faderhaus-vst/fh-shufflefx",
+      "category": "Pitch & Effekte",
+      "collections": [
+        "more"
+      ],
+      "logo": "assets/logo.svg",
+      "icon": "icons/v1/shufflefx.svg",
+      "colour": "#b388ff",
+      "vst3": {
+        "asset": "FHShuffleFX.vst3.zip",
+        "bundle": "FH ShuffleFX.vst3",
+        "oldBundles": [
+          "ShuffleFX.vst3"
+        ]
+      },
+      "standalone": {
+        "asset": "FHShuffleFX-Standalone.zip",
+        "folder": "FH ShuffleFX",
+        "exe": "FH ShuffleFX.exe"
+      }
+    },
+    {
+      "id": "hummingbird",
+      "name": "Critter Band",
+      "description": "Programm neben deiner DAW, das sie wie ein MIDI-Keyboard spielt: Sing ins Mikro, Hummingbird macht die Melodie, Bee passende Akkorde und Frog aus Beatbox Kick, Snare und Hi-Hat. Mit Edit-Modus, Piano-Roll und MIDI-Export.",
+      "description_en": "A program next to your DAW that plays it like a MIDI keyboard: sing into the mic and Hummingbird plays the melody, Bee matching chords and Frog turns beatbox into kick, snare and hi-hat. With edit mode, piano roll and MIDI export.",
+      "repo": "Faderhaus-vst/critter-band",
+      "category": "Werkzeuge & Apps",
+      "collections": [
+        "instruments",
+        "apps"
+      ],
+      "logo": "Resources/logo.svg",
+      "colour": "#16a37a",
+      "standalone": {
+        "asset": "CritterBand-Standalone.zip",
+        "folder": "Critter Band",
+        "exe": "Critter Band.exe",
+        "oldInstalls": [
+          "Hummingbird/Hummingbird.exe"
+        ]
+      }
+    },
+    {
+      "id": "vocal-compressor",
+      "name": "FH Vocal Compressor",
+      "description": "Einfacher Kompressor für Gesang ohne Latenz: weiches Knie, Auto-Makeup, Mix für Parallel-Kompression und Verlauf mit Threshold-Linie.",
+      "description_en": "Simple zero-latency compressor for vocals: soft knee, auto makeup, mix for parallel compression and a history graph with threshold line.",
+      "repo": "Faderhaus-vst/fh-vocal-compressor",
+      "category": "Dynamik",
+      "collections": [
+        "vocal-essentials",
+        "vocal-advanced"
+      ],
+      "logo": "Resources/logo.svg",
+      "icon": "icons/v1/vocal-compressor.svg",
+      "colour": "#ff6fae",
+      "vst3": {
+        "asset": "FHVocalCompressor.vst3.zip",
+        "bundle": "FH Vocal Compressor.vst3",
+        "oldBundles": [
+          "Vocal Compressor.vst3",
+          "PB Vocal Compressor.vst3"
+        ]
+      }
+    },
+    {
+      "id": "noise-gate",
+      "name": "FH Vocal Gate",
+      "description": "Schaltet Grundrauschen in Pausen weg, ohne Knackser: Threshold mit Hysterese, Hold, Range bis ganz stumm, Anzeige offen/zu.",
+      "description_en": "Removes background noise in pauses without clicks: threshold with hysteresis, hold, range down to full silence, open/closed indicator.",
+      "repo": "Faderhaus-vst/fh-vocal-gate",
+      "category": "Dynamik",
+      "collections": [
+        "vocal-essentials",
+        "vocal-advanced"
+      ],
+      "logo": "Resources/logo.svg",
+      "icon": "icons/v1/noise-gate.svg",
+      "colour": "#ffd166",
+      "vst3": {
+        "asset": "FHVocalGate.vst3.zip",
+        "bundle": "FH Vocal Gate.vst3",
+        "oldBundles": [
+          "Noise Gate.vst3",
+          "PB Vocal Gate.vst3",
+          "PB Noise Gate.vst3"
+        ]
+      }
+    },
+    {
+      "id": "pb-gain",
+      "name": "FH Gain",
+      "description": "Lautstärke, Panorama, Phase links/rechts drehen und Mono – ohne Latenz, ohne Knackser.",
+      "description_en": "Volume, pan, left/right phase invert and mono – zero latency, no clicks.",
+      "repo": "Faderhaus-vst/fh-gain",
+      "category": "Stereo & Utility",
+      "collections": [
+        "essentials"
+      ],
+      "logo": "Resources/logo.svg",
+      "icon": "icons/v1/pb-gain.svg",
+      "colour": "#8a8f98",
+      "vst3": {
+        "asset": "FHGain.vst3.zip",
+        "bundle": "FH Gain.vst3",
+        "oldBundles": [
+          "PB Gain.vst3"
+        ]
+      }
+    },
+    {
+      "id": "pb-stereo",
+      "name": "FH Stereo",
+      "description": "Stereobreite, Mitte- und Seitenpegel und Bass-Mono – ohne Latenz.",
+      "description_en": "Stereo width, mid and side levels and bass mono – zero latency.",
+      "repo": "Faderhaus-vst/fh-stereo",
+      "category": "Stereo & Utility",
+      "collections": [
+        "essentials"
+      ],
+      "logo": "Resources/logo.svg",
+      "icon": "icons/v1/pb-stereo.svg",
+      "colour": "#38bdf8",
+      "vst3": {
+        "asset": "FHStereo.vst3.zip",
+        "bundle": "FH Stereo.vst3",
+        "oldBundles": [
+          "PB Stereo.vst3"
+        ]
+      }
+    },
+    {
+      "id": "pb-haas",
+      "name": "FH Haas",
+      "description": "Verzögert einen Kanal um 1 bis 40 ms für mehr Breite ohne Hall – ohne Latenz.",
+      "description_en": "Delays one channel by 1 to 40 ms for more width without reverb – zero latency.",
+      "repo": "Faderhaus-vst/fh-haas",
+      "category": "Stereo & Utility",
+      "collections": [
+        "essentials"
+      ],
+      "logo": "Resources/logo.svg",
+      "icon": "icons/v1/pb-haas.svg",
+      "colour": "#a78bfa",
+      "vst3": {
+        "asset": "FHHaas.vst3.zip",
+        "bundle": "FH Haas.vst3",
+        "oldBundles": [
+          "PB Haas.vst3"
+        ]
+      }
+    },
+    {
+      "id": "pb-channel-mixer",
+      "name": "FH Channel Mixer",
+      "description": "Links und rechts frei auf die Ausgänge verteilen, umpolen oder tauschen – ohne Latenz.",
+      "description_en": "Route left and right freely to the outputs, invert or swap them – zero latency.",
+      "repo": "Faderhaus-vst/fh-channel-mixer",
+      "category": "Stereo & Utility",
+      "collections": [
+        "essentials"
+      ],
+      "logo": "Resources/logo.svg",
+      "icon": "icons/v1/pb-channel-mixer.svg",
+      "colour": "#f2c14e",
+      "vst3": {
+        "asset": "FHChannelMixer.vst3.zip",
+        "bundle": "FH Channel Mixer.vst3",
+        "oldBundles": [
+          "PB Channel Mixer.vst3"
+        ]
+      }
+    },
+    {
+      "id": "pb-filter",
+      "name": "FH Filter",
+      "description": "Ein Filter mit sieben Typen und bis zu 48 dB/Okt, mit Frequenzgang-Anzeige – ohne Latenz.",
+      "description_en": "One filter with seven types and up to 48 dB/oct, with a frequency response display – zero latency.",
+      "repo": "Faderhaus-vst/fh-filter",
+      "category": "Filter & EQ",
+      "collections": [
+        "essentials"
+      ],
+      "logo": "Resources/logo.svg",
+      "icon": "icons/v1/pb-filter.svg",
+      "colour": "#fb7185",
+      "vst3": {
+        "asset": "FHFilter.vst3.zip",
+        "bundle": "FH Filter.vst3",
+        "oldBundles": [
+          "PB Filter.vst3"
+        ]
+      }
+    },
+    {
+      "id": "pb-eq",
+      "name": "FH EQ",
+      "description": "Der einfache 3-Band-EQ: Tiefen, Mitten, Höhen und zwei Trennfrequenzen – ohne Latenz.",
+      "description_en": "The simple 3-band EQ: lows, mids, highs and two crossover frequencies – zero latency.",
+      "repo": "Faderhaus-vst/fh-eq",
+      "category": "Filter & EQ",
+      "collections": [
+        "essentials"
+      ],
+      "logo": "Resources/logo.svg",
+      "icon": "icons/v1/pb-eq.svg",
+      "colour": "#34d399",
+      "vst3": {
+        "asset": "FHEQ.vst3.zip",
+        "bundle": "FH EQ.vst3",
+        "oldBundles": [
+          "PB EQ.vst3"
+        ]
+      }
+    },
+    {
+      "id": "pb-chorus",
+      "name": "FH Chorus",
+      "description": "Klassischer Chorus mit bis zu vier Stimmen und Stereo-Spread – ohne Latenz.",
+      "description_en": "Classic chorus with up to four voices and stereo spread – zero latency.",
+      "repo": "Faderhaus-vst/fh-chorus",
+      "category": "Modulation",
+      "collections": [
+        "essentials"
+      ],
+      "logo": "Resources/logo.svg",
+      "icon": "icons/v1/pb-chorus.svg",
+      "colour": "#7a5cff",
+      "vst3": {
+        "asset": "FHChorus.vst3.zip",
+        "bundle": "FH Chorus.vst3",
+        "oldBundles": [
+          "PB Chorus.vst3"
+        ]
+      }
+    },
+    {
+      "id": "pb-delay",
+      "name": "FH Delay",
+      "description": "Einfaches Echo mit freier Zeit oder Songtempo, Feedback, Ping-Pong und Ducking – ohne Latenz.",
+      "description_en": "Simple echo with free time or song tempo, feedback, ping-pong and ducking – zero latency.",
+      "repo": "Faderhaus-vst/fh-delay",
+      "category": "Delay & Hall",
+      "collections": [
+        "essentials"
+      ],
+      "logo": "Resources/logo.svg",
+      "icon": "icons/v1/pb-delay.svg",
+      "colour": "#3fa9ff",
+      "vst3": {
+        "asset": "FHDelay.vst3.zip",
+        "bundle": "FH Delay.vst3",
+        "oldBundles": [
+          "PB Delay.vst3"
+        ]
+      }
+    },
+    {
+      "id": "pb-dual-delay",
+      "name": "FH Dual Delay",
+      "description": "Zwei Echos mit eigener Zeit für links und rechts, Tone, Crosstalk und Songtempo – ohne Latenz.",
+      "description_en": "Two echoes with separate times for left and right, tone, crosstalk and song tempo – zero latency.",
+      "repo": "Faderhaus-vst/fh-dual-delay",
+      "category": "Delay & Hall",
+      "collections": [
+        "essentials"
+      ],
+      "logo": "Resources/logo.svg",
+      "icon": "icons/v1/pb-dual-delay.svg",
+      "colour": "#2fd0c0",
+      "vst3": {
+        "asset": "FHDualDelay.vst3.zip",
+        "bundle": "FH Dual Delay.vst3",
+        "oldBundles": [
+          "PB Dual Delay.vst3"
+        ]
+      }
+    },
+    {
+      "id": "pb-ensemble",
+      "name": "FH Ensemble",
+      "description": "Breiter Ensemble-Effekt aus bis zu acht schwebenden Stimmen, verteilt im Stereobild – ohne Latenz.",
+      "description_en": "Wide ensemble effect from up to eight drifting voices spread across the stereo image – zero latency.",
+      "repo": "Faderhaus-vst/fh-ensemble",
+      "category": "Modulation",
+      "collections": [
+        "essentials",
+        "vocal-advanced"
+      ],
+      "logo": "Resources/logo.svg",
+      "icon": "icons/v1/pb-ensemble.svg",
+      "colour": "#b06cff",
+      "vst3": {
+        "asset": "FHEnsemble.vst3.zip",
+        "bundle": "FH Ensemble.vst3",
+        "oldBundles": [
+          "PB Ensemble.vst3"
+        ]
+      }
+    },
+    {
+      "id": "pb-flanger",
+      "name": "FH Flanger",
+      "description": "Flanger mit Rückkopplung, dessen Kammfilter-Kerben live in der Anzeige wandern – ohne Latenz.",
+      "description_en": "Flanger with feedback whose comb-filter notches move live in the display – zero latency.",
+      "repo": "Faderhaus-vst/fh-flanger",
+      "category": "Modulation",
+      "collections": [
+        "essentials"
+      ],
+      "logo": "Resources/logo.svg",
+      "icon": "icons/v1/pb-flanger.svg",
+      "colour": "#4c8dff",
+      "vst3": {
+        "asset": "FHFlanger.vst3.zip",
+        "bundle": "FH Flanger.vst3",
+        "oldBundles": [
+          "PB Flanger.vst3"
+        ]
+      }
+    },
+    {
+      "id": "pb-frequency-shifter",
+      "name": "FH Frequency Shifter",
+      "description": "Verschiebt alle Frequenzen um denselben Betrag in Hz – für unharmonische, schwebende Klänge, ohne Latenz.",
+      "description_en": "Shifts all frequencies by the same amount in Hz – for inharmonic, floating sounds, zero latency.",
+      "repo": "Faderhaus-vst/fh-frequency-shifter",
+      "category": "Modulation",
+      "collections": [
+        "essentials"
+      ],
+      "logo": "Resources/logo.svg",
+      "icon": "icons/v1/pb-frequency-shifter.svg",
+      "colour": "#ff9a3c",
+      "vst3": {
+        "asset": "FHFrequencyShifter.vst3.zip",
+        "bundle": "FH Frequency Shifter.vst3",
+        "oldBundles": [
+          "PB Frequency Shifter.vst3"
+        ]
+      }
+    },
+    {
+      "id": "pb-phaser",
+      "name": "FH Phaser",
+      "description": "Phaser mit 2 bis 12 Stufen, Rückkopplung und Stereo-Versatz – ohne Latenz.",
+      "description_en": "Phaser with 2 to 12 stages, feedback and stereo offset – zero latency.",
+      "repo": "Faderhaus-vst/fh-phaser",
+      "category": "Modulation",
+      "collections": [
+        "essentials"
+      ],
+      "logo": "Resources/logo.svg",
+      "icon": "icons/v1/pb-phaser.svg",
+      "colour": "#22b8c8",
+      "vst3": {
+        "asset": "FHPhaser.vst3.zip",
+        "bundle": "FH Phaser.vst3",
+        "oldBundles": [
+          "PB Phaser.vst3"
+        ]
+      }
+    },
+    {
+      "id": "pb-pitch-shifter",
+      "name": "FH Pitch Shifter",
+      "description": "Verschiebt die Tonhöhe um Halbtöne und Cent, ohne das Tempo zu ändern – ca. 20 ms Latenz.",
+      "description_en": "Shifts pitch by semitones and cents without changing tempo – about 20 ms latency.",
+      "repo": "Faderhaus-vst/fh-pitch-shifter",
+      "category": "Pitch & Effekte",
+      "collections": [
+        "essentials"
+      ],
+      "logo": "Resources/logo.svg",
+      "icon": "icons/v1/pb-pitch-shifter.svg",
+      "colour": "#ff5fa2",
+      "vst3": {
+        "asset": "FHPitchShifter.vst3.zip",
+        "bundle": "FH Pitch Shifter.vst3",
+        "oldBundles": [
+          "PB Pitch Shifter.vst3"
+        ]
+      }
+    },
+    {
+      "id": "pb-reverb",
+      "name": "FH Reverb",
+      "description": "Schlichter Raumhall mit Größe, Decay, Pre-Delay und Dämpfung – ohne Latenz.",
+      "description_en": "Plain room reverb with size, decay, pre-delay and damping – zero latency.",
+      "repo": "Faderhaus-vst/fh-reverb",
+      "category": "Delay & Hall",
+      "collections": [
+        "essentials"
+      ],
+      "logo": "Resources/logo.svg",
+      "icon": "icons/v1/pb-reverb.svg",
+      "colour": "#8f7bff",
+      "vst3": {
+        "asset": "FHReverb.vst3.zip",
+        "bundle": "FH Reverb.vst3",
+        "oldBundles": [
+          "PB Reverb.vst3"
+        ]
+      }
+    },
+    {
+      "id": "pb-reverser",
+      "name": "FH Reverser",
+      "description": "Spielt den Klang in Stücken rückwärts, Länge frei oder im Songtempo – Latenz = eine Stücklänge.",
+      "description_en": "Plays the sound backwards in slices, free length or in song tempo – latency = one slice length.",
+      "repo": "Faderhaus-vst/fh-reverser",
+      "category": "Delay & Hall",
+      "collections": [
+        "essentials"
+      ],
+      "logo": "Resources/logo.svg",
+      "icon": "icons/v1/pb-reverser.svg",
+      "colour": "#ff8a3d",
+      "vst3": {
+        "asset": "FHReverser.vst3.zip",
+        "bundle": "FH Reverser.vst3",
+        "oldBundles": [
+          "PB Reverser.vst3"
+        ]
+      }
+    },
+    {
+      "id": "pb-ring-mod",
+      "name": "FH Ring Mod",
+      "description": "Ringmodulator mit Sinusträger von 1 Hz bis 5 kHz, von Tremolo bis Metallklang – ohne Latenz.",
+      "description_en": "Ring modulator with a sine carrier from 1 Hz to 5 kHz, from tremolo to metallic tones – zero latency.",
+      "repo": "Faderhaus-vst/fh-ring-mod",
+      "category": "Modulation",
+      "collections": [
+        "essentials"
+      ],
+      "logo": "Resources/logo.svg",
+      "icon": "icons/v1/pb-ring-mod.svg",
+      "colour": "#ff5c8a",
+      "vst3": {
+        "asset": "FHRingMod.vst3.zip",
+        "bundle": "FH Ring Mod.vst3",
+        "oldBundles": [
+          "PB Ring Mod.vst3"
+        ]
+      }
+    },
+    {
+      "id": "pb-tape-stop",
+      "name": "FH Tape Stop",
+      "description": "Bremst den Klang wie ein Band bis zum Stillstand ab und fährt ihn wieder hoch – ohne Latenz.",
+      "description_en": "Slows the sound down to a stop like tape and spins it back up – zero latency.",
+      "repo": "Faderhaus-vst/fh-tape-stop",
+      "category": "Pitch & Effekte",
+      "collections": [
+        "essentials"
+      ],
+      "logo": "Resources/logo.svg",
+      "icon": "icons/v1/pb-tape-stop.svg",
+      "colour": "#ffc23d",
+      "vst3": {
+        "asset": "FHTapeStop.vst3.zip",
+        "bundle": "FH Tape Stop.vst3",
+        "oldBundles": [
+          "PB Tape Stop.vst3"
+        ]
+      }
+    },
+    {
+      "id": "pb-trance-gate",
+      "name": "FH Trance Gate",
+      "description": "Rhythmisches Gate im Songtempo mit 16-Schritt-Muster zum Anklicken – ohne Latenz.",
+      "description_en": "Rhythmic gate in song tempo with a clickable 16-step pattern – zero latency.",
+      "repo": "Faderhaus-vst/fh-trance-gate",
+      "category": "Modulation",
+      "collections": [
+        "essentials"
+      ],
+      "logo": "Resources/logo.svg",
+      "icon": "icons/v1/pb-trance-gate.svg",
+      "colour": "#3cc878",
+      "vst3": {
+        "asset": "FHTranceGate.vst3.zip",
+        "bundle": "FH Trance Gate.vst3",
+        "oldBundles": [
+          "PB Trance Gate.vst3"
+        ]
+      }
+    },
+    {
+      "id": "pb-bass-control",
+      "name": "FH Bass Control",
+      "description": "Formt den Bass unter Frequency: Balance verschiebt das Gewicht zwischen Anschlag (Punch) und Ausklang (Sustain), Punch hebt nur die Anschläge, Sustain Power den Ausklang, Peak Control begrenzt Bass-Spitzen relativ zum eigenen RMS. Mit Bass-Solo und Oszilloskop – ohne Latenz.",
+      "description_en": "Shapes the bass below Frequency: Balance shifts the weight between attack (punch) and tail (sustain), Punch lifts only the hits, Sustain Power lifts the tail, Peak Control tames bass peaks relative to their own RMS. With bass solo and an oscilloscope – zero latency.",
+      "repo": "Faderhaus-vst/fh-bass-control",
+      "category": "Dynamik",
+      "collections": [
+        "essentials"
+      ],
+      "logo": "Resources/logo.svg",
+      "icon": "icons/v2/pb-bass-control.svg",
+      "colour": "#ff6a3d",
+      "vst3": {
+        "asset": "FHBassControl.vst3.zip",
+        "bundle": "FH Bass Control.vst3",
+        "oldBundles": [
+          "PB Bass Control.vst3"
+        ]
+      }
+    },
+    {
+      "id": "pb-low-end",
+      "name": "FH Low End",
+      "description": "Macht den Bass klarer oder punchiger: Im wählbaren Fokus-Band verstärkt (+) oder glättet (−) Contrast die Unterschiede zwischen lauten und leisen Anteilen, Punchy auf Anschlägen oder Smooth über Noten hinweg. Mit Gain und Band-Solo – ohne Latenz.",
+      "description_en": "Makes the bass clearer or punchier: in an adjustable focus band, Contrast widens (+) or smooths (−) the difference between loud and quiet parts, Punchy on hits or Smooth across notes. Gain and band solo – zero latency.",
+      "repo": "Faderhaus-vst/fh-low-end",
+      "category": "Filter & EQ",
+      "collections": [
+        "essentials"
+      ],
+      "logo": "Resources/logo.svg",
+      "icon": "icons/v2/pb-low-end.svg",
+      "colour": "#ffb020",
+      "vst3": {
+        "asset": "FHLowEnd.vst3.zip",
+        "bundle": "FH Low End.vst3",
+        "oldBundles": [
+          "PB Low End.vst3"
+        ]
+      }
+    },
+    {
+      "id": "pb-tape",
+      "name": "FH Tape",
+      "description": "Bandmaschine für den Master: 7,5/15/30 ips mit passendem Frequenzgang und Head-Bump, Sättigung und sanfte Kompression, Bias, Emphasis und optional dezentes Wow/Flutter.",
+      "description_en": "Tape machine for the master: 7.5/15/30 ips with matching frequency response and head bump, saturation and gentle compression, bias, emphasis and optional subtle wow/flutter.",
+      "repo": "Faderhaus-vst/fh-tape",
+      "category": "Verzerrung",
+      "collections": [
+        "vintage"
+      ],
+      "logo": "Resources/logo.svg",
+      "icon": "icons/v1/pb-tape.svg",
+      "colour": "#f07858",
+      "vst3": {
+        "asset": "FHTape.vst3.zip",
+        "bundle": "FH Tape.vst3",
+        "oldBundles": [
+          "PB Tape.vst3"
+        ]
+      }
+    },
+    {
+      "id": "pb-vintage-comp",
+      "name": "FH Vintage Comp",
+      "description": "Mastering-Kompressor mit vier Charakter-Modi (Opto, Röhre, Punch, Kleber), Sidechain-Hochpass, Auto-Gain und Mix.",
+      "description_en": "Mastering compressor with four character modes (opto, tube, punch, glue), sidechain high-pass, auto gain and mix.",
+      "repo": "Faderhaus-vst/fh-vintage-comp",
+      "category": "Dynamik",
+      "collections": [
+        "vintage"
+      ],
+      "logo": "Resources/logo.svg",
+      "icon": "icons/v1/pb-vintage-comp.svg",
+      "colour": "#e8a23a",
+      "vst3": {
+        "asset": "FHVintageComp.vst3.zip",
+        "bundle": "FH Vintage Comp.vst3",
+        "oldBundles": [
+          "PB Vintage Comp.vst3"
+        ]
+      }
+    },
+    {
+      "id": "pb-vintage-eq",
+      "name": "FH Vintage EQ",
+      "description": "Passiver Röhren-EQ fürs Mastering: feste Frequenzstufen, Tiefen-Boost und -Absenkung zugleich, Höhen-Boost mit Bandbreite, Mitten und eine leicht sättigende Röhrenstufe.",
+      "description_en": "Passive tube EQ for mastering: fixed frequency steps, low boost and cut at the same time, high boost with bandwidth, mids and a slightly saturating tube stage.",
+      "repo": "Faderhaus-vst/fh-vintage-eq",
+      "category": "Filter & EQ",
+      "collections": [
+        "vintage"
+      ],
+      "logo": "Resources/logo.svg",
+      "icon": "icons/v1/pb-vintage-eq.svg",
+      "colour": "#e8b85c",
+      "vst3": {
+        "asset": "FHVintageEQ.vst3.zip",
+        "bundle": "FH Vintage EQ.vst3",
+        "oldBundles": [
+          "PB Vintage EQ.vst3"
+        ]
+      }
+    },
+    {
+      "id": "pb-vintage-limiter",
+      "name": "FH Vintage Limiter",
+      "description": "Analog wirkender Mastering-Limiter mit vier Modi von weich bis hart, Charakter-Regler, Ceiling und True Peak.",
+      "description_en": "Analog-sounding mastering limiter with four modes from soft to hard, character control, ceiling and true peak.",
+      "repo": "Faderhaus-vst/fh-vintage-limiter",
+      "category": "Dynamik",
+      "collections": [
+        "vintage"
+      ],
+      "logo": "Resources/logo.svg",
+      "icon": "icons/v1/pb-vintage-limiter.svg",
+      "colour": "#e0603a",
+      "vst3": {
+        "asset": "FHVintageLimiter.vst3.zip",
+        "bundle": "FH Vintage Limiter.vst3",
+        "oldBundles": [
+          "PB Vintage Limiter.vst3"
+        ]
+      }
+    },
+    {
+      "id": "pb-leveler",
+      "name": "FH Leveler",
+      "description": "Ein-Knopf-Verdichter: Amount drehen, Pegel wird gleichmäßiger – ohne Latenz.",
+      "description_en": "One-knob leveler: turn Amount and the level gets more even – zero latency.",
+      "repo": "Faderhaus-vst/fh-leveler",
+      "category": "Dynamik",
+      "collections": [
+        "essentials"
+      ],
+      "logo": "Resources/logo.svg",
+      "icon": "icons/v1/pb-leveler.svg",
+      "colour": "#f5a524",
+      "vst3": {
+        "asset": "FHLeveler.vst3.zip",
+        "bundle": "FH Leveler.vst3",
+        "oldBundles": [
+          "PB Leveler.vst3"
+        ]
+      }
+    },
+    {
+      "id": "pb-compressor",
+      "name": "FH Compressor",
+      "description": "Klassischer Kompressor mit Peak- oder RMS-Erkennung, Kennlinie, Attack/Release, Knee, Makeup und Mix – ohne Latenz.",
+      "description_en": "Classic compressor with peak or RMS detection, transfer curve, attack/release, knee, makeup and mix – zero latency.",
+      "repo": "Faderhaus-vst/fh-compressor",
+      "category": "Dynamik",
+      "collections": [
+        "essentials"
+      ],
+      "logo": "Resources/logo.svg",
+      "icon": "icons/v1/pb-compressor.svg",
+      "colour": "#ff6b4a",
+      "vst3": {
+        "asset": "FHCompressor.vst3.zip",
+        "bundle": "FH Compressor.vst3",
+        "oldBundles": [
+          "PB Compressor.vst3"
+        ]
+      }
+    },
+    {
+      "id": "pb-dynamics",
+      "name": "FH Dynamics",
+      "description": "Kompressor und Expander in einer Kennlinie zum Ziehen – ohne Latenz.",
+      "description_en": "Compressor and expander in one draggable transfer curve – zero latency.",
+      "repo": "Faderhaus-vst/fh-dynamics",
+      "category": "Dynamik",
+      "collections": [
+        "essentials"
+      ],
+      "logo": "Resources/logo.svg",
+      "icon": "icons/v1/pb-dynamics.svg",
+      "colour": "#e0569b",
+      "vst3": {
+        "asset": "FHDynamics.vst3.zip",
+        "bundle": "FH Dynamics.vst3",
+        "oldBundles": [
+          "PB Dynamics.vst3"
+        ]
+      }
+    },
+    {
+      "id": "pb-gate",
+      "name": "FH Gate",
+      "description": "Gate mit Attack, Hold, Release, Range, Hysterese und Flip – Look-ahead optional (5 ms Latenz), sonst ohne Latenz.",
+      "description_en": "Gate with attack, hold, release, range, hysteresis and flip – optional look-ahead (5 ms latency), otherwise zero latency.",
+      "repo": "Faderhaus-vst/fh-gate",
+      "category": "Dynamik",
+      "collections": [
+        "essentials"
+      ],
+      "logo": "Resources/logo.svg",
+      "icon": "icons/v1/pb-gate.svg",
+      "colour": "#4cc9a6",
+      "vst3": {
+        "asset": "FHGate.vst3.zip",
+        "bundle": "FH Gate.vst3",
+        "oldBundles": [
+          "PB Gate.vst3"
+        ]
+      }
+    },
+    {
+      "id": "pb-limiter",
+      "name": "FH Limiter",
+      "description": "Brickwall-Limiter mit kurzem Lookahead (0,1–5 ms Latenz), Ceiling hält immer.",
+      "description_en": "Brickwall limiter with short look-ahead (0.1–5 ms latency), the ceiling always holds.",
+      "repo": "Faderhaus-vst/fh-limiter",
+      "category": "Dynamik",
+      "collections": [
+        "essentials"
+      ],
+      "logo": "Resources/logo.svg",
+      "icon": "icons/v1/pb-limiter.svg",
+      "colour": "#ff3d5a",
+      "vst3": {
+        "asset": "FHLimiter.vst3.zip",
+        "bundle": "FH Limiter.vst3",
+        "oldBundles": [
+          "PB Limiter.vst3"
+        ]
+      }
+    },
+    {
+      "id": "pb-transient-shaper",
+      "name": "FH Transient Shaper",
+      "description": "Anschlag und Ausklang getrennt lauter oder leiser, mit Pump, pegelunabhängig – ohne Latenz.",
+      "description_en": "Makes attack and sustain louder or quieter separately, with pump, independent of level – zero latency.",
+      "repo": "Faderhaus-vst/fh-transient-shaper",
+      "category": "Dynamik",
+      "collections": [
+        "essentials"
+      ],
+      "logo": "Resources/logo.svg",
+      "icon": "icons/v1/pb-transient-shaper.svg",
+      "colour": "#d4e157",
+      "vst3": {
+        "asset": "FHTransientShaper.vst3.zip",
+        "bundle": "FH Transient Shaper.vst3",
+        "oldBundles": [
+          "PB Transient Shaper.vst3"
+        ]
+      }
+    },
+    {
+      "id": "pb-kick-duck",
+      "name": "FH Kick Duck",
+      "description": "Kick-Ducker mit 16 Kurven, Takt 1/8 bis 1/1, Auslöser Sync, MIDI oder Audio-Sidechain, Band-Modus und Auto-Polarität für saubere Übergänge von Kick zu 808.",
+      "description_en": "Kick ducker with 16 curves, 1/8 to 1/1 note lengths, triggered by sync, MIDI or audio sidechain, band mode and auto polarity for clean kick-to-808 transitions.",
+      "repo": "Faderhaus-vst/fh-kick-duck",
+      "category": "Dynamik",
+      "collections": [
+        "essentials"
+      ],
+      "logo": "Resources/logo.svg",
+      "icon": "icons/v1/pb-kick-duck.svg",
+      "colour": "#8cc3fe",
+      "vst3": {
+        "asset": "FHKickDuck.vst3.zip",
+        "bundle": "FH Kick Duck.vst3",
+        "oldBundles": [
+          "PB Kick Duck.vst3"
+        ]
+      }
+    },
+    {
+      "id": "pb-comb-filter",
+      "name": "FH Comb Filter",
+      "description": "Kammfilter mit Feedback, Dämpfung, Polarität und Stereo-Versatz - gestimmt, pegelgleich, stabil bis 99 % und ohne Latenz.",
+      "description_en": "Comb filter with feedback, damping, polarity and stereo offset – tuned, level-matched, stable up to 99 % and zero latency.",
+      "repo": "Faderhaus-vst/fh-comb-filter",
+      "category": "Filter & EQ",
+      "collections": [
+        "essentials"
+      ],
+      "logo": "Resources/logo.svg",
+      "icon": "icons/v1/pb-comb-filter.svg",
+      "colour": "#22d3ee",
+      "vst3": {
+        "asset": "FHCombFilter.vst3.zip",
+        "bundle": "FH Comb Filter.vst3",
+        "oldBundles": [
+          "PB Comb Filter.vst3"
+        ]
+      }
+    },
+    {
+      "id": "pb-ladder-filter",
+      "name": "FH Ladder Filter",
+      "description": "4-poliger Leiter-Tiefpass mit Transistor- und Dioden-Charakter, Drive, Bias, Stufen-Sättigung und weich begrenzter Resonanz - ohne Latenz.",
+      "description_en": "4-pole ladder low-pass with transistor and diode character, drive, bias, stage saturation and softly limited resonance – zero latency.",
+      "repo": "Faderhaus-vst/fh-ladder-filter",
+      "category": "Filter & EQ",
+      "collections": [
+        "essentials"
+      ],
+      "logo": "Resources/logo.svg",
+      "icon": "icons/v1/pb-ladder-filter.svg",
+      "colour": "#f97316",
+      "vst3": {
+        "asset": "FHLadderFilter.vst3.zip",
+        "bundle": "FH Ladder Filter.vst3",
+        "oldBundles": [
+          "PB Ladder Filter.vst3"
+        ]
+      }
+    },
+    {
+      "id": "pb-nonlinear-filter",
+      "name": "FH Nonlinear Filter",
+      "description": "Zustandsvariablen-Filter mit Sättigung im Filter (Clean, Soft, Hard, Asymmetric) - Drive lässt es knurren, die Resonanz wird weich gezähmt, ohne Latenz.",
+      "description_en": "State-variable filter with saturation inside the filter (clean, soft, hard, asymmetric) – drive makes it growl, resonance is softly tamed, zero latency.",
+      "repo": "Faderhaus-vst/fh-nonlinear-filter",
+      "category": "Filter & EQ",
+      "collections": [
+        "essentials"
+      ],
+      "logo": "Resources/logo.svg",
+      "icon": "icons/v1/pb-nonlinear-filter.svg",
+      "colour": "#e879f9",
+      "vst3": {
+        "asset": "FHNonlinearFilter.vst3.zip",
+        "bundle": "FH Nonlinear Filter.vst3",
+        "oldBundles": [
+          "PB Nonlinear Filter.vst3"
+        ]
+      }
+    },
+    {
+      "id": "pb-formant-filter",
+      "name": "FH Formant Filter",
+      "description": "Vokal-Filter A, E, I, O, U mit XY-Feld, stufenlosem Morph, Resonanz sowie Lows/Highs für Bass und Luft - ohne Latenz.",
+      "description_en": "Vowel filter A, E, I, O, U with XY pad, seamless morph, resonance plus lows/highs for bass and air – zero latency.",
+      "repo": "Faderhaus-vst/fh-formant-filter",
+      "category": "Filter & EQ",
+      "collections": [
+        "essentials"
+      ],
+      "logo": "Resources/logo.svg",
+      "icon": "icons/v1/pb-formant-filter.svg",
+      "colour": "#a3e635",
+      "vst3": {
+        "asset": "FHFormantFilter.vst3.zip",
+        "bundle": "FH Formant Filter.vst3",
+        "oldBundles": [
+          "PB Formant Filter.vst3"
+        ]
+      }
+    },
+    {
+      "id": "pb-resonator",
+      "name": "FH Resonator",
+      "description": "Gestimmte Resonatoren wie mitschwingende Saiten: Tonhöhe, Akkord, Abklingen, Helligkeit und Intensität - ohne Latenz.",
+      "description_en": "Tuned resonators like sympathetic strings: pitch, chord, decay, brightness and intensity – zero latency.",
+      "repo": "Faderhaus-vst/fh-resonator",
+      "category": "Filter & EQ",
+      "collections": [
+        "essentials"
+      ],
+      "logo": "Resources/logo.svg",
+      "icon": "icons/v1/pb-resonator.svg",
+      "colour": "#facc15",
+      "vst3": {
+        "asset": "FHResonator.vst3.zip",
+        "bundle": "FH Resonator.vst3",
+        "oldBundles": [
+          "PB Resonator.vst3"
+        ]
+      }
+    },
+    {
+      "id": "pb-bitcrush",
+      "name": "FH Bitcrush",
+      "description": "Bitcrusher: Abtastrate von 50 Hz bis 48 kHz und Bittiefe von 16 bis 1 Bit senken, mit ADC- und DAC-Filter, Quantize und Dither – weiche Stufen, Latenz 1 Sample.",
+      "description_en": "Bitcrusher: lower the sample rate from 48 kHz down to 50 Hz and the bit depth from 16 to 1 bit, with ADC and DAC filters, quantize and dither – smooth steps, 1 sample latency.",
+      "repo": "Faderhaus-vst/fh-bitcrush",
+      "category": "Verzerrung",
+      "collections": [
+        "essentials"
+      ],
+      "logo": "Resources/logo.svg",
+      "icon": "icons/v1/pb-bitcrush.svg",
+      "colour": "#a3e635",
+      "vst3": {
+        "asset": "FHBitcrush.vst3.zip",
+        "bundle": "FH Bitcrush.vst3",
+        "oldBundles": [
+          "PB Bitcrush.vst3"
+        ]
+      }
+    },
+    {
+      "id": "pb-distortion",
+      "name": "FH Distortion",
+      "description": "Verzerrer mit vier Kennlinien (Weich, Hart, Falten, Gleichrichten), Drive bis +48 dB, Bias, Tone, Stereo-Spread, Dynamics und DC-Filter – ohne Latenz.",
+      "description_en": "Distortion with four curves (soft, hard, fold, rectify), drive up to +48 dB, bias, tone, stereo spread, dynamics and DC filter – zero latency.",
+      "repo": "Faderhaus-vst/fh-distortion",
+      "category": "Verzerrung",
+      "collections": [
+        "essentials"
+      ],
+      "logo": "Resources/logo.svg",
+      "icon": "icons/v1/pb-distortion.svg",
+      "colour": "#ef4444",
+      "vst3": {
+        "asset": "FHDistortion.vst3.zip",
+        "bundle": "FH Distortion.vst3",
+        "oldBundles": [
+          "PB Distortion.vst3"
+        ]
+      }
+    },
+    {
+      "id": "pb-phase-distortion",
+      "name": "FH Phase Distortion",
+      "description": "Phasenverzerrung: das Signal verschiebt seine eigene Phase – mit Drive, Tone, Bias, Stereo-Spread und Normalize, ohne Latenz.",
+      "description_en": "Phase distortion: the signal shifts its own phase – with drive, tone, bias, stereo spread and normalize, zero latency.",
+      "repo": "Faderhaus-vst/fh-phase-distortion",
+      "category": "Verzerrung",
+      "collections": [
+        "essentials"
+      ],
+      "logo": "Resources/logo.svg",
+      "icon": "icons/v1/pb-phase-distortion.svg",
+      "colour": "#e879f9",
+      "vst3": {
+        "asset": "FHPhaseDistortion.vst3.zip",
+        "bundle": "FH Phase Distortion.vst3",
+        "oldBundles": [
+          "PB Phase Distortion.vst3"
+        ]
+      }
+    },
+    {
+      "id": "pb-shaper",
+      "name": "FH Shaper",
+      "description": "Waveshaper mit eigener Kennlinie zum Ziehen (5 Punkte), Drive bis +36 dB, Loop-Modus (Halten, Wiederholen, Spiegeln) und DC-Filter – ohne Latenz.",
+      "description_en": "Waveshaper with your own draggable curve (5 points), drive up to +36 dB, loop modes (hold, repeat, mirror) and DC filter – zero latency.",
+      "repo": "Faderhaus-vst/fh-shaper",
+      "category": "Verzerrung",
+      "collections": [
+        "essentials"
+      ],
+      "logo": "Resources/logo.svg",
+      "icon": "icons/v1/pb-shaper.svg",
+      "colour": "#f59e0b",
+      "vst3": {
+        "asset": "FHShaper.vst3.zip",
+        "bundle": "FH Shaper.vst3",
+        "oldBundles": [
+          "PB Shaper.vst3"
+        ]
+      }
+    },
+    {
+      "id": "pb-saturation",
+      "name": "FH Saturation",
+      "description": "Einfache Sättigung mit drei Charakteren (Tape, Tube, Transistor), Drive bis +24 dB mit Pegelausgleich und Tone – ohne Latenz.",
+      "description_en": "Simple saturation with three characters (tape, tube, transistor), drive up to +24 dB with level compensation and tone – zero latency.",
+      "repo": "Faderhaus-vst/fh-saturation",
+      "category": "Verzerrung",
+      "collections": [
+        "essentials"
+      ],
+      "logo": "Resources/logo.svg",
+      "icon": "icons/v1/pb-saturation.svg",
+      "colour": "#fb923c",
+      "vst3": {
+        "asset": "FHSaturation.vst3.zip",
+        "bundle": "FH Saturation.vst3",
+        "oldBundles": [
+          "PB Saturation.vst3"
+        ]
+      }
+    },
+    {
+      "id": "pb-clipper",
+      "name": "FH Clipper",
+      "description": "Clipper mit Threshold, weichem Knee, Input/Output und optionalem Oversampling (2x/4x) – nie über dem Threshold.",
+      "description_en": "Clipper with threshold, soft knee, input/output and optional oversampling (2x/4x) – never above the threshold.",
+      "repo": "Faderhaus-vst/fh-clipper",
+      "category": "Verzerrung",
+      "collections": [
+        "essentials"
+      ],
+      "logo": "Resources/logo.svg",
+      "icon": "icons/v1/pb-clipper.svg",
+      "colour": "#ff8a5c",
+      "vst3": {
+        "asset": "FHClipper.vst3.zip",
+        "bundle": "FH Clipper.vst3",
+        "oldBundles": [
+          "PB Clipper.vst3"
+        ]
+      }
+    },
+    {
+      "id": "pb-unlimiter",
+      "name": "FH Unlimiter",
+      "description": "Holt Transienten und Dynamik aus zu stark limitiertem oder geclipptem Material zurück - mit Wellenform vorher/nachher und Gain-Anzeige.",
+      "description_en": "Brings back transients and dynamics from over-limited or clipped material – with before/after waveform and gain display.",
+      "repo": "Faderhaus-vst/fh-unlimiter",
+      "category": "Dynamik",
+      "collections": [
+        "mastering-essentials"
+      ],
+      "logo": "Resources/logo.svg",
+      "icon": "icons/v1/pb-unlimiter.svg",
+      "colour": "#6fa8ff",
+      "vst3": {
+        "asset": "FHUnlimiter.vst3.zip",
+        "bundle": "FH Unlimiter.vst3",
+        "oldBundles": [
+          "PB Unlimiter.vst3"
+        ]
+      }
+    },
+    {
+      "id": "pb-vinyl",
+      "name": "FH Vinyl",
+      "description": "Lässt ein Signal nach Schallplatte klingen: Jahrzehnt-Schalter (1930–2000), Rumpeln, Brummen, Knistern, Kratzer, Warp, 33/45/78 und Spindown – mit Plattenspieler-Optik.",
+      "description_en": "Makes any signal sound like a record: decade switch (1930–2000), rumble, hum, crackle, scratches, warp, 33/45/78 and spin-down – with a turntable look.",
+      "repo": "Faderhaus-vst/fh-vinyl",
+      "category": "Pitch & Effekte",
+      "collections": [
+        "vintage",
+        "more"
+      ],
+      "logo": "Resources/logo.svg",
+      "icon": "icons/v1/pb-vinyl.svg",
+      "colour": "#e0a84e",
+      "vst3": {
+        "asset": "FHVinyl.vst3.zip",
+        "bundle": "FH Vinyl.vst3",
+        "oldBundles": [
+          "PB Vinyl.vst3"
+        ]
+      }
+    },
+    {
+      "id": "pb-vinyl-2",
+      "name": "FH Vinyl 2",
+      "description": "Schneid- und Wiedergabekette einer Schallplatte: Lacquer/Print, Studio-/DJ-Plattenspieler, MM/MC/DJ-Tonabnehmer, RIAA, Mono-Bass, Wow/Flutter, Slow Down, Tonarm und Phase Distortion – als Pult mit zwei VU-Metern.",
+      "description_en": "The cutting and playback chain of a record: lacquer/print, studio/DJ turntable, MM/MC/DJ cartridge, RIAA, mono bass, wow/flutter, slow down, tonearm and phase distortion – as a console with two VU meters.",
+      "repo": "Faderhaus-vst/fh-vinyl-2",
+      "category": "Pitch & Effekte",
+      "collections": [
+        "vintage",
+        "more"
+      ],
+      "logo": "Resources/logo.svg",
+      "icon": "icons/v1/pb-vinyl-2.svg",
+      "colour": "#e2703a",
+      "vst3": {
+        "asset": "FHVinyl2.vst3.zip",
+        "bundle": "FH Vinyl 2.vst3",
+        "oldBundles": [
+          "PB Vinyl 2.vst3"
+        ]
+      }
+    },
+    {
+      "id": "pb-boom",
+      "name": "FH Boom",
+      "description": "Drum- und 808-Enhancer: Punch, Boost, Sub-Generator, Body, Heat, Sizzle, Width und Clip mit einem Magnitude-Regler, Latenz 0.",
+      "description_en": "Drum and 808 enhancer: punch, boost, sub generator, body, heat, sizzle, width and clip with one magnitude knob, zero latency.",
+      "repo": "Faderhaus-vst/fh-boom",
+      "category": "Dynamik",
+      "collections": [
+        "more"
+      ],
+      "logo": "Resources/logo.svg",
+      "icon": "icons/v1/pb-boom.svg",
+      "colour": "#ff7a1a",
+      "vst3": {
+        "asset": "FHBoom.vst3.zip",
+        "bundle": "FH Boom.vst3",
+        "oldBundles": [
+          "PB Boom.vst3"
+        ]
+      }
+    },
+    {
+      "id": "pb-heirloom",
+      "name": "FH Heirloom",
+      "description": "Lo-Fi und Vintage: Resampling, Bit-Tiefe, Röhre/Band, Wow & Flutter, Chorus und 13 Rauschquellen von Kassette bis Kurzwelle.",
+      "description_en": "Lo-fi and vintage: resampling, bit depth, tube/tape, wow & flutter, chorus and 13 noise sources from cassette to shortwave.",
+      "repo": "Faderhaus-vst/fh-heirloom",
+      "category": "Verzerrung",
+      "collections": [
+        "vintage"
+      ],
+      "logo": "Resources/logo.svg",
+      "icon": "icons/v1/pb-heirloom.svg",
+      "colour": "#d9a35b",
+      "vst3": {
+        "asset": "FHHeirloom.vst3.zip",
+        "bundle": "FH Heirloom.vst3",
+        "oldBundles": [
+          "PB Heirloom.vst3"
+        ]
+      }
+    },
+    {
+      "id": "pb-split",
+      "name": "FH Split",
+      "description": "Teilt das Signal in 2–4 Bänder (Frequenz, Mitte/Seite, Links/Rechts, Transient/Sustain) – in jedes Band eine eigene Kette aus VST3/VST2-Plugins, mit Latenzausgleich und 4 Makros.",
+      "description_en": "Splits the signal into 2–4 bands (frequency, mid/side, left/right, transient/sustain) – each band gets its own chain of VST3/VST2 plugins, with latency compensation and 4 macros.",
+      "repo": "Faderhaus-vst/fh-split",
+      "category": "Stereo & Utility",
+      "collections": [
+        "more"
+      ],
+      "logo": "Resources/logo.svg",
+      "icon": "icons/v1/pb-split.svg",
+      "colour": "#f59e0b",
+      "vst3": {
+        "asset": "FHSplit.vst3.zip",
+        "bundle": "FH Split.vst3",
+        "oldBundles": [
+          "PB Split.vst3"
+        ]
+      }
+    },
+    {
+      "id": "pb-clarity",
+      "name": "FH Clarity",
+      "description": "Holt verdeckte Details und Höhen spektral heraus, indem es Maskierung ausgleicht – mit Wirkbereich, Ton, Level Match und Delta.",
+      "description_en": "Brings out hidden detail and air spectrally by evening out masking – with range, tone, level match and delta.",
+      "repo": "Faderhaus-vst/fh-clarity",
+      "category": "Filter & EQ",
+      "collections": [
+        "mastering-essentials"
+      ],
+      "logo": "Resources/logo.svg",
+      "icon": "icons/v1/pb-clarity.svg",
+      "colour": "#97bffe",
+      "vst3": {
+        "asset": "FHClarity.vst3.zip",
+        "bundle": "FH Clarity.vst3",
+        "oldBundles": [
+          "PB Clarity.vst3"
+        ]
+      }
+    },
+    {
+      "id": "pb-compressor-2",
+      "name": "FH Compressor 2",
+      "description": "Großer Kompressor mit sechs Stilen, Lookahead, Character, Auto-Gain, ziehbarem Sidechain-EQ und externem Sidechain.",
+      "description_en": "Big compressor with six styles, lookahead, character, auto gain, draggable sidechain EQ and external sidechain.",
+      "repo": "Faderhaus-vst/fh-compressor-2",
+      "category": "Dynamik",
+      "collections": [
+        "advanced",
+        "mixing-essentials",
+        "mastering-essentials"
+      ],
+      "logo": "Resources/logo.svg",
+      "icon": "icons/v1/pb-compressor-2.svg",
+      "colour": "#fda485",
+      "vst3": {
+        "asset": "FHCompressor2.vst3.zip",
+        "bundle": "FH Compressor 2.vst3",
+        "oldBundles": [
+          "PB Compressor 2.vst3"
+        ]
+      }
+    },
+    {
+      "id": "pb-de-esser",
+      "name": "FH De-Esser",
+      "description": "De-Esser mit Vocal- und Allround-Modus, ziehbarem Erkennungsband, Split-Bearbeitung und optionalem Lookahead.",
+      "description_en": "De-esser with vocal and allround mode, draggable detection band, split processing and optional lookahead.",
+      "repo": "Faderhaus-vst/fh-de-esser",
+      "category": "Dynamik",
+      "collections": [
+        "vocal-essentials",
+        "vocal-advanced",
+        "mixing-essentials"
+      ],
+      "logo": "Resources/logo.svg",
+      "icon": "icons/v1/pb-de-esser.svg",
+      "colour": "#99d175",
+      "vst3": {
+        "asset": "FHDe-Esser.vst3.zip",
+        "bundle": "FH De-Esser.vst3",
+        "oldBundles": [
+          "PB De-Esser.vst3"
+        ]
+      }
+    },
+    {
+      "id": "pb-gate-2",
+      "name": "FH Gate 2",
+      "description": "Großes Gate mit fünf Stilen (Classic, Clean, Expander, Ducking, Upward), Sidechain-Filter, externem Sidechain und Lookahead.",
+      "description_en": "Big gate with five styles (classic, clean, expander, ducking, upward), sidechain filter, external sidechain and lookahead.",
+      "repo": "Faderhaus-vst/fh-gate-2",
+      "category": "Dynamik",
+      "collections": [
+        "advanced",
+        "mixing-essentials"
+      ],
+      "logo": "Resources/logo.svg",
+      "icon": "icons/v1/pb-gate-2.svg",
+      "colour": "#b6c95e",
+      "vst3": {
+        "asset": "FHGate2.vst3.zip",
+        "bundle": "FH Gate 2.vst3",
+        "oldBundles": [
+          "PB Gate 2.vst3"
+        ]
+      }
+    },
+    {
+      "id": "pb-limiter-2",
+      "name": "FH Limiter 2",
+      "description": "Großer Mastering-Limiter: sechs Stile, True Peak nach BS.1770, Oversampling, LUFS-Messung mit Ziel und Dither.",
+      "description_en": "Big mastering limiter: six styles, true peak per BS.1770, oversampling, LUFS metering with target and dither.",
+      "repo": "Faderhaus-vst/fh-limiter-2",
+      "category": "Dynamik",
+      "collections": [
+        "advanced",
+        "mastering-essentials"
+      ],
+      "logo": "Resources/logo.svg",
+      "icon": "icons/v1/pb-limiter-2.svg",
+      "colour": "#ff3b3b",
+      "vst3": {
+        "asset": "FHLimiter2.vst3.zip",
+        "bundle": "FH Limiter 2.vst3",
+        "oldBundles": [
+          "PB Limiter 2.vst3"
+        ]
+      }
+    },
+    {
+      "id": "pb-maximizer",
+      "name": "FH Maximizer",
+      "description": "Lautmacher fürs Mastering mit einem Regler: adaptive, psychoakustische, spektrale und Multiband-Modi, True Peak, Lernen auf Ziel-LUFS.",
+      "description_en": "One-knob loudness maximizer for mastering: adaptive, psychoacoustic, spectral and multiband modes, true peak, learns a target LUFS.",
+      "repo": "Faderhaus-vst/fh-maximizer",
+      "category": "Dynamik",
+      "collections": [
+        "mastering-essentials"
+      ],
+      "logo": "Resources/logo.svg",
+      "icon": "icons/v1/pb-maximizer.svg",
+      "colour": "#ff5a24",
+      "vst3": {
+        "asset": "FHMaximizer.vst3.zip",
+        "bundle": "FH Maximizer.vst3",
+        "oldBundles": [
+          "PB Maximizer.vst3"
+        ]
+      }
+    },
+    {
+      "id": "pb-multiband",
+      "name": "FH Multiband",
+      "description": "Multiband-Dynamik mit bis zu 6 frei gelegten Bändern: Kompression oder Expansion je Band, dynamische Phase oder Linearphase, Analyzer.",
+      "description_en": "Multiband dynamics with up to six free bands: compression or expansion per band, dynamic or linear phase, analyzer.",
+      "repo": "Faderhaus-vst/fh-multiband",
+      "category": "Dynamik",
+      "collections": [
+        "advanced",
+        "mastering-essentials"
+      ],
+      "logo": "Resources/logo.svg",
+      "icon": "icons/v1/pb-multiband.svg",
+      "colour": "#c9d0da",
+      "vst3": {
+        "asset": "FHMultiband.vst3.zip",
+        "bundle": "FH Multiband.vst3",
+        "oldBundles": [
+          "PB Multiband.vst3"
+        ]
+      }
+    },
+    {
+      "id": "pb-spectral",
+      "name": "FH Spectral",
+      "description": "Spektrale Dynamik mit bis zu 64 Bändern ohne Phasendrehung: Kompression ab- und aufwärts, Sidechain-EQ, Ausgangs-EQ und Entmaskieren.",
+      "description_en": "Spectral dynamics with up to 64 bands and no phase shift: downward and upward compression, sidechain EQ, output EQ and unmasking.",
+      "repo": "Faderhaus-vst/fh-spectral",
+      "category": "Dynamik",
+      "collections": [
+        "advanced",
+        "mastering-essentials",
+        "mixing-essentials"
+      ],
+      "logo": "Resources/logo.svg",
+      "icon": "icons/v1/pb-spectral.svg",
+      "colour": "#7ad68e",
+      "vst3": {
+        "asset": "FHSpectral.vst3.zip",
+        "bundle": "FH Spectral.vst3",
+        "oldBundles": [
+          "PB Spectral.vst3"
+        ]
+      }
+    },
+    {
+      "id": "pb-stabilizer",
+      "name": "FH Stabilizer",
+      "description": "Adaptiver EQ, der die Klangbalance laufend Richtung einer Zielkurve zieht: Genre-Kurven, flach, gelernt oder aus einer Referenz.",
+      "description_en": "Adaptive EQ that keeps pulling the tonal balance towards a target curve: genre curves, flat, learned or from a reference.",
+      "repo": "Faderhaus-vst/fh-stabilizer",
+      "category": "Filter & EQ",
+      "collections": [
+        "mastering-essentials"
+      ],
+      "logo": "Resources/logo.svg",
+      "icon": "icons/v1/pb-stabilizer.svg",
+      "colour": "#80c6fc",
+      "vst3": {
+        "asset": "FHStabilizer.vst3.zip",
+        "bundle": "FH Stabilizer.vst3",
+        "oldBundles": [
+          "PB Stabilizer.vst3"
+        ]
+      }
+    },
+    {
+      "id": "pb-eq-2",
+      "name": "FH EQ 2",
+      "description": "Großer EQ mit bis zu 12 ziehbaren Bändern, Dynamik je Band, Solo, Auto Gain, Analyzer mit Freeze und Mitte/Seite – Null-Latenz oder linearphasig.",
+      "description_en": "Big EQ with up to 12 draggable bands, dynamics per band, solo, auto gain, analyzer with freeze and mid/side – zero latency or linear phase.",
+      "repo": "Faderhaus-vst/fh-eq-2",
+      "category": "Filter & EQ",
+      "collections": [
+        "advanced",
+        "mixing-essentials",
+        "mastering-essentials",
+        "vocal-advanced"
+      ],
+      "logo": "Resources/logo.svg",
+      "icon": "icons/v1/pb-eq-2.svg",
+      "colour": "#0ed8db",
+      "vst3": {
+        "asset": "FHEQ2.vst3.zip",
+        "bundle": "FH EQ 2.vst3",
+        "oldBundles": [
+          "PB EQ 2.vst3"
+        ]
+      }
+    },
+    {
+      "id": "pb-filter-2",
+      "name": "FH Filter 2",
+      "description": "Großes Filter: bis zu 4 Filter mit Stil, Routing und Modulation durch LFOs, Hüllkurve, Follower und XY-Pad – ohne Latenz.",
+      "description_en": "Big filter: up to four filters with style, routing and modulation by LFOs, envelope, follower and XY pad – zero latency.",
+      "repo": "Faderhaus-vst/fh-filter-2",
+      "category": "Filter & EQ",
+      "collections": [
+        "advanced"
+      ],
+      "logo": "Resources/logo.svg",
+      "icon": "icons/v1/pb-filter-2.svg",
+      "colour": "#31dac2",
+      "vst3": {
+        "asset": "FHFilter2.vst3.zip",
+        "bundle": "FH Filter 2.vst3",
+        "oldBundles": [
+          "PB Filter 2.vst3"
+        ]
+      }
+    },
+    {
+      "id": "pb-match-eq",
+      "name": "FH Match EQ",
+      "description": "Lernt die Klangfarbe einer Referenz (Datei oder Sidechain) und gleicht das eigene Signal daran an – minimal- oder linearphasig, mit Stärke, Glättung und Grenzen.",
+      "description_en": "Learns the tone of a reference (file or sidechain) and matches your signal to it – minimum or linear phase, with amount, smoothing and limits.",
+      "repo": "Faderhaus-vst/fh-match-eq",
+      "category": "Filter & EQ",
+      "collections": [
+        "mastering-essentials"
+      ],
+      "logo": "Resources/logo.svg",
+      "icon": "icons/v1/pb-match-eq.svg",
+      "colour": "#21d4f0",
+      "vst3": {
+        "asset": "FHMatchEQ.vst3.zip",
+        "bundle": "FH Match EQ.vst3",
+        "oldBundles": [
+          "PB Match EQ.vst3"
+        ]
+      }
+    },
+    {
+      "id": "pb-stem-eq",
+      "name": "FH Stem EQ",
+      "description": "EQ je Stem im fertigen Mix: Gesang, Bass, Drums und Rest getrennt entzerren und im Pegel ändern.",
+      "description_en": "EQ per stem inside a finished mix: shape and level vocals, bass, drums and the rest separately.",
+      "repo": "Faderhaus-vst/fh-stem-eq",
+      "category": "Filter & EQ",
+      "collections": [
+        "mastering-essentials"
+      ],
+      "logo": "Resources/logo.svg",
+      "icon": "icons/v1/pb-stem-eq.svg",
+      "colour": "#56cdfd",
+      "vst3": {
+        "asset": "FHStemEQ.vst3.zip",
+        "bundle": "FH Stem EQ.vst3",
+        "oldBundles": [
+          "PB Stem EQ.vst3"
+        ]
+      }
+    },
+    {
+      "id": "pb-delay-2",
+      "name": "FH Delay 2",
+      "description": "Großes Stereo-Delay: zwei Linien mit Feedback und Cross, Filter mit Resonanz, Charakter, Diffuse, Wow und Flutter, Ping-Pong, Ducking, Freeze.",
+      "description_en": "Big stereo delay: two lines with feedback and cross, resonant filter, character, diffusion, wow and flutter, ping-pong, ducking, freeze.",
+      "repo": "Faderhaus-vst/fh-delay-2",
+      "category": "Delay & Hall",
+      "collections": [
+        "advanced",
+        "mixing-essentials",
+        "vocal-advanced"
+      ],
+      "logo": "Resources/logo.svg",
+      "icon": "icons/v1/pb-delay-2.svg",
+      "colour": "#e6a0f2",
+      "vst3": {
+        "asset": "FHDelay2.vst3.zip",
+        "bundle": "FH Delay 2.vst3",
+        "oldBundles": [
+          "PB Delay 2.vst3"
+        ]
+      }
+    },
+    {
+      "id": "pb-reverb-2",
+      "name": "FH Reverb 2",
+      "description": "Großer Hall mit Ära-Wahl und Raumtyp – Decay-EQ als Kurve, Post-EQ, Freeze, Distance, Ducking und Tempo-Sync, ohne Latenz.",
+      "description_en": "Big reverb with era and room type – decay EQ as a curve, post EQ, freeze, distance, ducking and tempo sync, zero latency.",
+      "repo": "Faderhaus-vst/fh-reverb-2",
+      "category": "Delay & Hall",
+      "collections": [
+        "advanced",
+        "mixing-essentials",
+        "vocal-advanced"
+      ],
+      "logo": "Resources/logo.svg",
+      "icon": "icons/v1/pb-reverb-2.svg",
+      "colour": "#f59bdd",
+      "vst3": {
+        "asset": "FHReverb2.vst3.zip",
+        "bundle": "FH Reverb 2.vst3",
+        "oldBundles": [
+          "PB Reverb 2.vst3"
+        ]
+      }
+    },
+    {
+      "id": "pb-space",
+      "name": "FH Reverb 3D",
+      "description": "Eine Spur im Raum platzieren: Richtung, Höhe und Entfernung um den Hörer ziehen – binaural für Kopfhörer oder mono-kompatibel für Lautsprecher, mit Raum, Delay und LFO. Ohne Latenz.",
+      "description_en": "Place a track in space: drag direction, height and distance around the listener – binaural for headphones or mono-compatible for speakers, with room, delay and LFO. Zero latency.",
+      "repo": "Faderhaus-vst/fh-reverb-3d",
+      "category": "Stereo & Utility",
+      "collections": [
+        "advanced"
+      ],
+      "logo": "Resources/logo.svg",
+      "icon": "icons/v1/pb-space.svg",
+      "colour": "#d2a8fd",
+      "vst3": {
+        "asset": "FHReverb3D.vst3.zip",
+        "bundle": "FH Reverb 3D.vst3",
+        "oldBundles": [
+          "PB Reverb 3D.vst3",
+          "PB Space.vst3"
+        ]
+      }
+    },
+    {
+      "id": "pb-stereo-2",
+      "name": "FH Stereo 2",
+      "description": "Stereobreite in bis zu vier Bändern mit Mono Spread, Side Return, Bass-Mono, Vektorskop und Korrelation – ohne Latenz.",
+      "description_en": "Stereo width in up to four bands with mono spread, side return, bass mono, vectorscope and correlation – zero latency.",
+      "repo": "Faderhaus-vst/fh-stereo-2",
+      "category": "Stereo & Utility",
+      "collections": [
+        "advanced",
+        "mastering-essentials",
+        "mixing-essentials"
+      ],
+      "logo": "Resources/logo.svg",
+      "icon": "icons/v1/pb-stereo-2.svg",
+      "colour": "#aab9fe",
+      "vst3": {
+        "asset": "FHStereo2.vst3.zip",
+        "bundle": "FH Stereo 2.vst3",
+        "oldBundles": [
+          "PB Stereo 2.vst3"
+        ]
+      }
+    },
+    {
+      "id": "pb-saturation-2",
+      "name": "FH Saturation 2",
+      "description": "Multiband-Sättigung mit bis zu 6 Bändern, je Band Stil (Tube, Tape, Transistor, Diode, Fold, Clip), Drive, Dynamics, Feedback und Klangregelung; Auto-Gain, M/S und Oversampling.",
+      "description_en": "Multiband saturation with up to six bands, each with its own style (tube, tape, transistor, diode, fold, clip), drive, dynamics, feedback and tone; auto gain, M/S and oversampling.",
+      "repo": "Faderhaus-vst/fh-saturation-2",
+      "category": "Verzerrung",
+      "collections": [
+        "advanced",
+        "mastering-essentials",
+        "vocal-advanced",
+        "mixing-essentials"
+      ],
+      "logo": "Resources/logo.svg",
+      "icon": "icons/v1/pb-saturation-2.svg",
+      "colour": "#f72c2c",
+      "vst3": {
+        "asset": "FHSaturation2.vst3.zip",
+        "bundle": "FH Saturation 2.vst3",
+        "oldBundles": [
+          "PB Saturation 2.vst3"
+        ]
+      }
+    },
+    {
+      "id": "pb-transient-shaper-2",
+      "name": "FH Transient Shaper 2",
+      "description": "Multiband-Transient-Shaper mit bis zu 4 Bändern: Attack und Sustain je Band, Solo, Bypass, Verlauf je Band – ohne Latenz.",
+      "description_en": "Multiband transient shaper with up to four bands: attack and sustain per band, solo, bypass, history per band – zero latency.",
+      "repo": "Faderhaus-vst/fh-transient-shaper-2",
+      "category": "Dynamik",
+      "collections": [
+        "advanced",
+        "mastering-essentials",
+        "mixing-essentials"
+      ],
+      "logo": "Resources/logo.svg",
+      "icon": "icons/v1/pb-transient-shaper-2.svg",
+      "colour": "#cec14e",
+      "vst3": {
+        "asset": "FHTransientShaper2.vst3.zip",
+        "bundle": "FH Transient Shaper 2.vst3",
+        "oldBundles": [
+          "PB Transient Shaper 2.vst3"
+        ]
+      }
+    },
+    {
+      "id": "pb-rebalance",
+      "name": "FH Rebalance",
+      "description": "Ändert im fertigen Mix den Anteil von Gesang, Bass, Drums und Rest – mit Mini-Mischpult und Verlauf.",
+      "description_en": "Changes the share of vocals, bass, drums and the rest inside a finished mix – with a mini mixer and history.",
+      "repo": "Faderhaus-vst/fh-rebalance",
+      "category": "Stereo & Utility",
+      "collections": [
+        "mastering-essentials"
+      ],
+      "logo": "Resources/logo.svg",
+      "icon": "icons/v1/pb-rebalance.svg",
+      "colour": "#bdb2fd",
+      "vst3": {
+        "asset": "FHRebalance.vst3.zip",
+        "bundle": "FH Rebalance.vst3",
+        "oldBundles": [
+          "PB Rebalance.vst3"
+        ]
+      }
+    },
+    {
+      "id": "pb-tune",
+      "name": "FH Tune",
+      "description": "Tonhöhenkorrektur für Gesang: Tonart und Skala oder MIDI als Ziel, von natürlich bis Hard-Tune, Pitch und Formant getrennt, mit Doubler; Live-Modus 20 ms Latenz.",
+      "description_en": "Pitch correction for vocals: key and scale or MIDI as target, from natural to hard tune, separate pitch and formant, with doubler; live mode 20 ms latency.",
+      "repo": "Faderhaus-vst/fh-tune",
+      "category": "Pitch & Effekte",
+      "collections": [
+        "mixing-essentials",
+        "vocal-advanced"
+      ],
+      "logo": "Resources/logo.svg",
+      "icon": "icons/v1/pb-tune.svg",
+      "colour": "#fd9eaf",
+      "vst3": {
+        "asset": "FHTune.vst3.zip",
+        "bundle": "FH Tune.vst3",
+        "oldBundles": [
+          "PB Tune.vst3"
+        ]
+      }
+    },
+    {
+      "id": "pb-transcribe",
+      "name": "FH Transcribe",
+      "description": "Audio zu MIDI, mehrstimmig: aufnehmen oder Datei hineinziehen, Noten erkennen, bearbeiten, auf Tonart und Raster einrasten und als MIDI direkt in die DAW ziehen. Ohne Latenz.",
+      "description_en": "Polyphonic audio to MIDI: record or drop in a file, detect the notes, edit them, snap to key and grid and drag the MIDI straight into your DAW. Zero latency.",
+      "repo": "Faderhaus-vst/fh-transcribe",
+      "category": "Werkzeuge & Apps",
+      "collections": [
+        "advanced"
+      ],
+      "logo": "Resources/logo.svg",
+      "icon": "icons/v1/pb-transcribe.svg",
+      "colour": "#fda19b",
+      "vst3": {
+        "asset": "FHTranscribe.vst3.zip",
+        "bundle": "FH Transcribe.vst3"
+      }
+    },
+    {
+      "id": "pb-bass-control-2",
+      "name": "FH Bass Control 2",
+      "description": "Bass-Enhancer, der jeder Note folgt: Sub-Schicht, Grundton-Boost, Resonanz, Sättigung, Kompression und Ausgangsfilter richten sich nach der erkannten Tonhöhe.",
+      "description_en": "Pitch-tracking bass enhancer that follows every note: sub layer, fundamental boost, resonance, saturation, compression and output filter all follow the detected pitch.",
+      "repo": "Faderhaus-vst/fh-bass-control-2",
+      "category": "Dynamik",
+      "collections": [
+        "advanced",
+        "mixing-essentials"
+      ],
+      "logo": "Resources/logo.svg",
+      "icon": "icons/v1/pb-bass-control-2.svg",
+      "colour": "#ffa235",
+      "vst3": {
+        "asset": "FHBassControl2.vst3.zip",
+        "bundle": "FH Bass Control 2.vst3",
+        "oldBundles": [
+          "PB Bass Control 2.vst3"
+        ]
+      }
+    },
+    {
+      "id": "pb-clipper-2",
+      "name": "FH Clipper 2",
+      "description": "Clipper mit formbarer Kennlinie (Hard, Soft, Cubic, Tube, Foldback oder eigene Kurve), Detail Preserve und einer Anzeige mit Live- und Standbild-Modus zum Hineinzoomen.",
+      "description_en": "Clipper with a shapeable transfer curve (hard, soft, cubic, tube, foldback or your own curve), detail preserve and a live or frozen view you can zoom into.",
+      "repo": "Faderhaus-vst/fh-clipper-2",
+      "category": "Verzerrung",
+      "collections": [
+        "mixing-essentials",
+        "mastering-essentials"
+      ],
+      "logo": "Resources/logo.svg",
+      "icon": "icons/v1/pb-clipper-2.svg",
+      "colour": "#e7b63b",
+      "vst3": {
+        "asset": "FHClipper2.vst3.zip",
+        "bundle": "FH Clipper 2.vst3",
+        "oldBundles": [
+          "PB Clipper 2.vst3"
+        ]
+      }
+    },
+    {
+      "id": "pb-vocal-strip",
+      "name": "FH Vocal Strip",
+      "description": "Fertige Gesangskette in einem Plugin: elf Faderhaus-Module von Entrauschen bis Limiter, Presets nach Richtung (Rap, Pop, Rock, Podcast) und ein Schalter Live | Aufnahme für wenig Latenz oder beste Qualität.",
+      "description_en": "A complete vocal chain in one plugin: eleven Faderhaus modules from denoise to limiter, presets by style (rap, pop, rock, podcast) and a Live | Recording switch for low latency or best quality.",
+      "repo": "Faderhaus-vst/fh-vocal-strip",
+      "category": "Dynamik",
+      "collections": [
+        "vocal-advanced"
+      ],
+      "logo": "Resources/logo.svg",
+      "icon": "icons/v1/pb-vocal-strip.svg",
+      "colour": "#e7c27a",
+      "vst3": {
+        "asset": "FHVocalStrip.vst3.zip",
+        "bundle": "FH Vocal Strip.vst3",
+        "oldBundles": [
+          "PB Vocal Strip.vst3"
+        ]
+      }
+    },
+    {
+      "id": "pb-mixer",
+      "name": "FH Mixer",
+      "description": "Sample-Instrument: zwei Sound-Dateien auf neun Arten zu einem neuen Klang verbinden (Mix, Ring, Vocoder, Morph …), mit Filter, Hüllkurven, LFOs, Gate-Modus und Export als WAV.",
+      "description_en": "Sample instrument: blend two sound files in nine ways into a new sound (mix, ring, vocoder, morph …), with filter, envelopes, LFOs, gate mode and WAV export.",
+      "repo": "Faderhaus-vst/fh-mixer",
+      "category": "Werkzeuge & Apps",
+      "collections": [
+        "instruments"
+      ],
+      "logo": "Resources/logo.svg",
+      "icon": "icons/v1/pb-mixer.svg",
+      "colour": "#ff7a4d",
+      "vst3": {
+        "asset": "FHMixer.vst3.zip",
+        "bundle": "FH Mixer.vst3",
+        "oldBundles": [
+          "PB Mixer.vst3"
+        ]
+      }
+    },
+    {
+      "id": "pb-master",
+      "name": "FH Master",
+      "description": "Mastering-Kette in einem Plugin: die echten Faderhaus-Module (EQ 2, Multiband, Stereo 2, Clipper 2, Maximizer und mehr) mit Assistent für Lautheitsziele von Streaming bis Club.",
+      "description_en": "A mastering chain in one plugin: the real Faderhaus modules (EQ 2, Multiband, Stereo 2, Clipper 2, Maximizer and more) with an assistant for loudness targets from streaming to club.",
+      "repo": "Faderhaus-vst/fh-master",
+      "category": "Dynamik",
+      "collections": [
+        "mastering-essentials"
+      ],
+      "logo": "Resources/logo.svg",
+      "icon": "icons/v1/pb-master.svg",
+      "colour": "#e7c27a",
+      "vst3": {
+        "asset": "FHMaster.vst3.zip",
+        "bundle": "FH Master.vst3",
+        "oldBundles": [
+          "PB Master.vst3"
+        ]
+      }
+    },
+    {
+      "id": "pb-reverb-3d",
+      "name": "FH Reverb 4D",
+      "description": "Räumlicher Hall in einem begehbaren 3D-Raum: Quelle und Hörer frei platzieren, Raumart, Form, Größe, Wände, Boden und Decke wählen; der Hall folgt dem Ort. Ohne Latenz.",
+      "description_en": "Spatial reverb in a 3D room you can walk through: place source and listener freely, choose room type, shape, size, walls, floor and ceiling; the reverb follows the position. Zero latency.",
+      "repo": "Faderhaus-vst/fh-reverb-4d",
+      "category": "Delay & Hall",
+      "collections": [
+        "advanced",
+        "more"
+      ],
+      "logo": "Resources/logo.svg",
+      "icon": "icons/v1/pb-reverb-3d.svg",
+      "colour": "#fe99c5",
+      "vst3": {
+        "asset": "FHReverb4D.vst3.zip",
+        "bundle": "FH Reverb 4D.vst3",
+        "oldBundles": [
+          "PB Reverb 4D.vst3"
+        ]
+      }
+    },
+    {
+      "id": "pb-key-finder",
+      "name": "FH Key Finder",
+      "description": "Erkennt die Tonart eines Songs: mithören oder Audiodatei ablegen, Tonart mit Sicherheit, Camelot und Open Key, Tuning, Tempo und Tonartwechsel. Sendet die Tonart an FH Tune und andere Faderhaus-Plugins.",
+      "description_en": "Finds the key of a song: listen along or drop an audio file; key with confidence, Camelot and Open Key, tuning, tempo and key changes. Sends the key to FH Tune and other Faderhaus plugins.",
+      "repo": "Faderhaus-vst/fh-key-finder",
+      "category": "Werkzeuge & Apps",
+      "collections": [
+        "mixing-essentials"
+      ],
+      "logo": "Resources/logo.svg",
+      "icon": "icons/v1/pb-key-finder.svg",
+      "colour": "#52d6a6",
+      "vst3": {
+        "asset": "FHKeyFinder.vst3.zip",
+        "bundle": "FH Key Finder.vst3",
+        "oldBundles": [
+          "PB Key Finder.vst3"
+        ]
+      }
+    },
+    {
+      "id": "pb-vocoder",
+      "name": "FH Vocoder",
+      "description": "Klassischer Kanal-Vocoder: Deine Stimme formt einen Synth-Träger (per MIDI gespielt) oder ein Instrument über Sidechain, mit Filterbank-Anzeige, Zischlauten und Formant. Ohne Latenz.",
+      "description_en": "Classic channel vocoder: your voice shapes a synth carrier played via MIDI or an instrument on the sidechain, with a filter bank display, sibilance and formant. Zero latency.",
+      "repo": "Faderhaus-vst/fh-vocoder",
+      "category": "Pitch & Effekte",
+      "collections": [
+        "more"
+      ],
+      "logo": "Resources/logo.svg",
+      "icon": "icons/v1/pb-vocoder.svg",
+      "colour": "#3fe0c5",
+      "vst3": {
+        "asset": "FHVocoder.vst3.zip",
+        "bundle": "FH Vocoder.vst3",
+        "oldBundles": [
+          "PB Vocoder.vst3"
+        ]
+      }
+    },
+    {
+      "id": "pb-talk-box",
+      "name": "FH Talk Box",
+      "description": "Talk Box: Ein Synth oder Instrument spricht durch deine Mundform, mit Vokal-Erkennung, Glide und Antrieb. Ohne Latenz.",
+      "description_en": "Talk box: a synth or instrument speaks through the shape of your mouth, with vowel detection, glide and drive. Zero latency.",
+      "repo": "Faderhaus-vst/fh-talk-box",
+      "category": "Pitch & Effekte",
+      "collections": [
+        "more"
+      ],
+      "logo": "Resources/logo.svg",
+      "icon": "icons/v1/pb-talk-box.svg",
+      "colour": "#ff8a2a",
+      "vst3": {
+        "asset": "FHTalkBox.vst3.zip",
+        "bundle": "FH Talk Box.vst3",
+        "oldBundles": [
+          "PB Talk Box.vst3"
+        ]
+      }
+    },
+    {
+      "id": "pb-harmonizer",
+      "name": "FH Harmonizer",
+      "description": "Bis zu vier zusätzliche Stimmen in der Tonart, folgt FH Key Finder per Sync oder wird per MIDI gespielt, mit Humanize und Formant-Erhalt.",
+      "description_en": "Up to four extra voices in key; follows FH Key Finder via sync or plays from MIDI, with humanize and formant preservation.",
+      "repo": "Faderhaus-vst/fh-harmonizer",
+      "category": "Pitch & Effekte",
+      "collections": [
+        "more"
+      ],
+      "logo": "Resources/logo.svg",
+      "icon": "icons/v1/pb-harmonizer.svg",
+      "colour": "#9b7bff",
+      "vst3": {
+        "asset": "FHHarmonizer.vst3.zip",
+        "bundle": "FH Harmonizer.vst3",
+        "oldBundles": [
+          "PB Harmonizer.vst3"
+        ]
+      }
+    },
+    {
+      "id": "pb-voice-changer",
+      "name": "FH Voice Changer",
+      "description": "Stimmverzerrer mit Morph-Feld: Tonhöhe und Formant getrennt verschieben, dazu Modi wie Roboter, Chipmunk und Funk.",
+      "description_en": "Voice changer with a morph pad: move pitch and formant separately, plus modes like robot, chipmunk and radio.",
+      "repo": "Faderhaus-vst/fh-voice-changer",
+      "category": "Pitch & Effekte",
+      "collections": [
+        "more"
+      ],
+      "logo": "Resources/logo.svg",
+      "icon": "icons/v1/pb-voice-changer.svg",
+      "colour": "#b5f23a",
+      "vst3": {
+        "asset": "FHVoiceChanger.vst3.zip",
+        "bundle": "FH Voice Changer.vst3",
+        "oldBundles": [
+          "PB Voice Changer.vst3"
+        ]
+      }
+    },
+    {
+      "id": "pb-vocal-chopper",
+      "name": "FH Vocal Chopper",
+      "description": "Rhythmischer Vocal-Chopper im Host-Takt: 16 Schritte mit Gate, Tonhöhe, Vokalfilter und Stutter, dazu Swing und Vokal-Morph.",
+      "description_en": "Rhythmic vocal chopper locked to the host tempo: 16 steps with gate, pitch, vowel filter and stutter, plus swing and vowel morph.",
+      "repo": "Faderhaus-vst/fh-vocal-chopper",
+      "category": "Pitch & Effekte",
+      "collections": [
+        "more"
+      ],
+      "logo": "Resources/logo.svg",
+      "icon": "icons/v1/pb-vocal-chopper.svg",
+      "colour": "#ff4f9a",
+      "vst3": {
+        "asset": "FHVocalChopper.vst3.zip",
+        "bundle": "FH Vocal Chopper.vst3",
+        "oldBundles": [
+          "PB Vocal Chopper.vst3"
+        ]
+      }
+    },
+    {
+      "id": "pb-viewer",
+      "name": "FH Viewer",
+      "description": "Audio sichtbar machen: Live- und Aufnahme-Wellenform, Video-Looks mit Oszilloskop, Synth-Landschaft und Partikeln, die auf Drums reagieren, und Export als MP4.",
+      "description_en": "See your audio: live and recorded waveform, video looks with oscilloscope, synth terrain and particles that react to drums, and MP4 export.",
+      "repo": "Faderhaus-vst/fh-viewer",
+      "category": "Werkzeuge & Apps",
+      "collections": [
+        "visualize"
+      ],
+      "logo": "Resources/logo.svg",
+      "icon": "icons/v1/pb-viewer.svg",
+      "colour": "#f5a524",
+      "vst3": {
+        "asset": "FHViewer.vst3.zip",
+        "bundle": "FH Viewer.vst3",
+        "oldBundles": [
+          "PB Viewer.vst3"
+        ]
+      }
+    },
+    {
+      "id": "pb-oscilloscope",
+      "name": "FH Oscilloscope",
+      "description": "Analoges Röhren-Oszilloskop: klare dünne Strahlen mit Glow nach Verweildauer, XY- und Zeitansicht, 3D-Figuren, die sich mit dem Sound bewegen, und 10 Presets. Der Ton bleibt unverändert.",
+      "description_en": "Analog CRT oscilloscope: crisp thin beams with dwell-time glow, XY and time view, 3D figures that move with the sound, and 10 presets. The audio passes through unchanged.",
+      "repo": "Faderhaus-vst/fh-oscilloscope",
+      "category": "Werkzeuge & Apps",
+      "collections": [
+        "visualize"
+      ],
+      "logo": "Resources/logo.svg",
+      "icon": "icons/v1/pb-oscilloscope.svg",
+      "colour": "#4fa8ff",
+      "vst3": {
+        "asset": "FHOscilloscope.vst3.zip",
+        "bundle": "FH Oscilloscope.vst3",
+        "oldBundles": [
+          "PB Oscilloscope.vst3"
+        ]
+      }
+    },
+    {
+      "id": "pb-visuals",
+      "name": "FH Visuals",
+      "description": "Audio-reaktive Visuals für DJs, VJs und Musikvideos: Szenen reagieren getrennt auf Drums, Bass und Melodie, Szenen-Browser mit Download-Katalog, Text-Overlays und Cue-Plätze. Der Ton bleibt unverändert.",
+      "description_en": "Audio-reactive visuals for DJing, VJing and music videos: scenes react separately to drums, bass and melody, scene browser with a download catalog, text overlays and cue slots. The audio passes through unchanged.",
+      "repo": "Faderhaus-vst/fh-visuals",
+      "category": "Werkzeuge & Apps",
+      "collections": [
+        "visualize"
+      ],
+      "logo": "Resources/logo.svg",
+      "icon": "icons/v1/pb-visuals.svg",
+      "colour": "#36e0c8",
+      "vst3": {
+        "asset": "FHVisuals.vst3.zip",
+        "bundle": "FH Visuals.vst3"
+      },
+      "standalone": {
+        "asset": "FHVisuals-Standalone.zip",
+        "folder": "FH Visuals",
+        "exe": "FH Visuals.exe"
+      }
+    }
+  ]
+}

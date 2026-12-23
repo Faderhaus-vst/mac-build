@@ -1,0 +1,31 @@
+diff --git a/Source/Plugin.cpp b/Source/Plugin.cpp
+index a9b8b3c..a72aa33 100644
+--- a/Source/Plugin.cpp
++++ b/Source/Plugin.cpp
+@@ -196,7 +196,7 @@ private:
+             if (std::unique_ptr<AudioFormatReader> reader { formats.createReaderFor (file) })
+             {
+                 // höchstens 10 Minuten, Stereo reicht
+-                const auto length = (int) jmin<int64> (reader->lengthInSamples, (int64) (reader->sampleRate * 600.0));
++                const auto length = (int) std::min<int64> (reader->lengthInSamples, (int64) (reader->sampleRate * 600.0));
+                 AudioBuffer<float> audio (jlimit (1, 2, (int) reader->numChannels), jmax (1, length));
+                 reader->read (&audio, 0, length, 0, true, audio.getNumChannels() > 1);
+                 ok = StabilizerDsp::analyseReference (audio, reader->sampleRate, curve);
+diff --git a/kit/FhPro.cpp b/kit/FhPro.cpp
+index 0e46d13..ba5bdb4 100644
+--- a/kit/FhPro.cpp
++++ b/kit/FhPro.cpp
+@@ -94,10 +94,10 @@ namespace pb::pro
+             t.dark = false;
+             t.bgTop = Colour (0xfffafafb);   t.bgBottom = Colour (0xffeceef1);
+             t.text = Colour (0xff202327);    t.muted = Colour (0xff50565e);     t.faint = Colour (0xff666c75);
+-            t.line = ink (0.09f);            t.line2 = ink (0.16f);             t.grid = ink (0.055f);     t.grid2 = ink (0.11f);
+-            t.ctrl = ink (0.05f);            t.ctrlHi = Colours::white;         t.track = ink (0.10f);
++            t.line = pro::ink (0.09f);            t.line2 = pro::ink (0.16f);             t.grid = pro::ink (0.055f);     t.grid2 = pro::ink (0.11f);
++            t.ctrl = pro::ink (0.05f);            t.ctrlHi = Colours::white;         t.track = pro::ink (0.10f);
+             t.capHi = Colours::white;        t.capLo = Colour (0xffdadde2);     t.capEdge = Colour (0xffb9bec5);
+-            t.capRing = ink (0.06f);         t.groove = Colour (0xff202327);    t.tick = ink (0.20f);
++            t.capRing = pro::ink (0.06f);         t.groove = Colour (0xff202327);    t.tick = pro::ink (0.20f);
+             t.ink = Colours::white;          t.panel = white (0.75f);
+             t.footBg = white (0.55f);
+             t.chipBg = Colours::white;       t.glowBase = Colour (0xffeceef1);

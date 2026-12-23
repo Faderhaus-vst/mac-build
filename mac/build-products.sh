@@ -1,0 +1,77 @@
+#!/bin/bash
+# Holt, baut, testet und packt Produkte auf einem Mac:
+#   build-products.sh <products.tsv> <Arbeitsordner> <id> [<id> ...]
+# products.tsv: id, Name, Repo, Tag, Teile (JSON). Eine Datei für Apple-Chips und Intel (Universal Binary), ab macOS 11.
+# Ergebnis: <Arbeitsordner>/out/<id>/<Release-Datei>, <Arbeitsordner>/log/status.tsv (id, ok|patch|configure|build|test|pack, Sekunden, Anmerkung)
+# Signiert wird ad hoc; mit SIGN_ID="Developer ID Application: ..." richtig (Notarisierung: notarize.sh).
+here=$(cd "$(dirname "$0")" && pwd); app=$(dirname "$here")
+list=$1; mkdir -p "$2"; work=$(cd "$2" && pwd); shift 2
+mkdir -p "$work"/{src,build,out,log,juce}
+export CCACHE_DIR=${CCACHE_DIR:-$work/ccache} CCACHE_BASEDIR=$work CCACHE_NOHASHDIR=1
+launcher=(); command -v ccache > /dev/null && launcher=(-DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache -DCMAKE_OBJC_COMPILER_LAUNCHER=ccache -DCMAKE_OBJCXX_COMPILER_LAUNCHER=ccache)
+
+get_juce() {   # <Commit oder Tag> -> Ordner; je Stand nur einmal, für macOS angepasst
+    local j="$work/juce/$1"
+    if [ ! -f "$j/.ok" ]; then
+        rm -rf "$j"; mkdir -p "$j"
+        (cd "$j" && git init -q && git fetch -q --depth 1 https://github.com/juce-framework/JUCE.git "$1" && git checkout -q FETCH_HEAD) || return 1
+        python3 "$here/adapt.py" "$j" --juce >&2 || return 1
+        touch "$j/.ok"
+    fi
+    echo "$j"
+}
+
+failed=0
+for id in "$@"; do
+    t=$SECONDS; r=ok; note=
+    IFS=$'\t' read -r _ name repo tag parts < <(grep "^$id	" "$list")
+    s="$work/src/$id"; b="$work/build/$id"; l="$work/log/$id"
+    echo "::group::$name $tag"
+    rm -rf "$s" "$b" "$work/out/$id"
+    {
+        git clone -q -c advice.detachedHead=false --depth 1 --branch "$tag" "https://github.com/$repo.git" "$s" || r=clone
+        extra=()
+        if [ $r = ok ] && [ -f "$s/.gitmodules" ]; then
+            # JUCE nur einmal je Stand, andere Submodule normal
+            while read -r _ p; do
+                url=$(git config -f "$s/.gitmodules" --get "submodule.$p.url")
+                case "$url" in
+                    */JUCE*) c=$(git -C "$s" ls-tree HEAD "$p" | awk '{print $3}')
+                             j=$(get_juce "${c:-d60b7a78030661574a615b586d9325ba7a7fa7dd}") || r=juce
+                             rm -rf "$s/$p"; mkdir -p "$(dirname "$s/$p")"; ln -sfn "$j" "$s/$p" ;;
+                    *)       git -C "$s" submodule update -q --init --recursive --depth 1 "$p" || r=submodule ;;
+                esac
+            done < <(git config -f "$s/.gitmodules" --get-regexp '\.path$')
+        elif [ $r = ok ]; then
+            v=$(sed -n '/FetchContent_Declare(JUCE/,/)/s/.*GIT_TAG *\([^ )]*\).*/\1/p' "$s/CMakeLists.txt")
+            [ -n "$v" ] && { j=$(get_juce "$v") || r=juce; extra+=("-DFETCHCONTENT_SOURCE_DIR_JUCE=$j"); }
+        fi
+        if [ $r = ok ]; then
+            patch="$app/linux/patches/$id.patch"
+            { [ ! -f "$patch" ] || git -C "$s" apply --whitespace=nowarn "$patch"; } && python3 "$here/adapt.py" "$s" || r=patch
+        fi
+    } > "$l.get" 2>&1
+    [ $r = ok ] || note=$(tail -2 "$l.get" | tr '\n\t' '  ')
+
+    if [ $r = ok ]; then
+        if ! cmake -S "$s" -B "$b" -G Ninja -DCMAKE_BUILD_TYPE=Release "-DCMAKE_OSX_ARCHITECTURES=arm64;x86_64" -DCMAKE_OSX_DEPLOYMENT_TARGET=11.0 \
+                   -DMICROWAVE_INSTALL_AFTER_BUILD=OFF "${launcher[@]}" "${extra[@]}" > "$l.cfg" 2>&1; then
+            r=configure; note=$(grep -m1 -A3 "CMake Error" "$l.cfg" | tr '\n\t' '  ')
+        elif ! cmake --build "$b" -- -k 0 > "$l.build" 2>&1; then
+            r=build; note="$(grep -c "error:" "$l.build") Fehler: $(grep -m1 "error:" "$l.build")"
+        else
+            python3 "$here/package.py" "$list" "$id" "$b" "$work/out" > "$l.pack" 2>&1 || { r=pack; note=$(tail -2 "$l.pack" | tr '\n\t' '  '); }
+            if ! (cd "$b" && ctest -C Release --timeout 900 --output-on-failure > "$l.test" 2>&1); then
+                [ $r = ok ] && { r=test; note=$(grep -E "Failed|Not Run|Timeout" "$l.test" | tail -5 | tr '\n\t' '  '); }
+            fi
+        fi
+    fi
+    if [ $r != ok ]; then
+        failed=1; echo "::error title=$name::$r: ${note:0:400}"
+        grep -E -A4 "error:|Undefined symbols" "$l.build" 2>/dev/null | head -60
+    fi
+    printf '%s\t%s\t%s\t%s\n' "$id" "$r" "$((SECONDS-t))" "${note:0:300}" | tee -a "$work/log/status.tsv"
+    rm -rf "$b"   # 14 GB Platte
+    echo "::endgroup::"
+done
+exit $failed

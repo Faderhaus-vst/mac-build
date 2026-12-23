@@ -1,0 +1,251 @@
+diff --git a/modules/juce_events/messages/juce_MessageManager.cpp b/modules/juce_events/messages/juce_MessageManager.cpp
+index 12df420..2578fe6 100644
+--- a/modules/juce_events/messages/juce_MessageManager.cpp
++++ b/modules/juce_events/messages/juce_MessageManager.cpp
+@@ -226,11 +226,19 @@ void MessageManager::deliverBroadcastMessage (const String& value)
+         broadcaster->sendActionMessage (value);
+ }
+ 
++#if JUCE_LINUX
++namespace detail { void startReceivingBroadcasts(); }
++#endif
++
+ void MessageManager::registerBroadcastListener (ActionListener* const listener)
+ {
+     if (broadcaster == nullptr)
+         broadcaster.reset (new ActionBroadcaster());
+ 
++   #if JUCE_LINUX
++    detail::startReceivingBroadcasts();
++   #endif
++
+     broadcaster->addActionListener (listener);
+ }
+ 
+diff --git a/modules/juce_events/native/juce_Messaging_linux.cpp b/modules/juce_events/native/juce_Messaging_linux.cpp
+index c965556..84174b5 100644
+--- a/modules/juce_events/native/juce_Messaging_linux.cpp
++++ b/modules/juce_events/native/juce_Messaging_linux.cpp
+@@ -32,9 +32,135 @@
+   ==============================================================================
+ */
+ 
++#include <sys/un.h>
++
+ namespace juce
+ {
+ 
++//==============================================================================
++/*  Broadcast messages between running JUCE applications of the same user (JUCE leaves this unimplemented on Linux,
++    so starting an application twice never reached the first instance). Every process with a broadcast listener owns an
++    abstract datagram socket "\\0juce-broadcast-<uid>-<pid>"; broadcastMessage() sends to all of them.
++*/
++class LinuxBroadcastReceiver
++{
++public:
++    static String getPrefix()   { return "juce-broadcast-" + String ((int) getuid()) + "-"; }
++
++    LinuxBroadcastReceiver()
++    {
++        fd = ::socket (AF_UNIX, SOCK_DGRAM | SOCK_CLOEXEC | SOCK_NONBLOCK, 0);
++
++        if (fd < 0)
++            return;
++
++        const int on = 1;
++        ::setsockopt (fd, SOL_SOCKET, SO_PASSCRED, &on, sizeof (on));
++
++        sockaddr_un address;
++        const auto length = makeAddress (address, getPrefix() + String ((int) getpid()));
++
++        if (::bind (fd, reinterpret_cast<sockaddr*> (&address), length) != 0)
++        {
++            ::close (fd);
++            fd = -1;
++            return;
++        }
++
++        LinuxEventLoop::registerFdCallback (fd, [] (int socket) { readAll (socket); });
++    }
++
++    ~LinuxBroadcastReceiver()
++    {
++        if (fd >= 0)
++        {
++            LinuxEventLoop::unregisterFdCallback (fd);
++            ::close (fd);
++        }
++    }
++
++    static void send (const String& message)
++    {
++        const auto fd = ::socket (AF_UNIX, SOCK_DGRAM | SOCK_CLOEXEC, 0);
++
++        if (fd < 0)
++            return;
++
++        // abstract sockets are listed with a leading '@'
++        const auto marker = "@" + getPrefix();
++
++        for (const auto& line : StringArray::fromLines (File ("/proc/net/unix").loadFileAsString()))
++        {
++            const auto start = line.indexOf (marker);
++
++            if (start < 0)
++                continue;
++
++            sockaddr_un address;
++            const auto length = makeAddress (address, line.substring (start + 1).trim());
++            ::sendto (fd, message.toRawUTF8(), message.getNumBytesAsUTF8(), MSG_NOSIGNAL | MSG_DONTWAIT,
++                      reinterpret_cast<const sockaddr*> (&address), length);
++        }
++
++        ::close (fd);
++    }
++
++private:
++    static socklen_t makeAddress (sockaddr_un& address, const String& name)
++    {
++        zerostruct (address);
++        address.sun_family = AF_UNIX;
++        const auto bytes = jmin (name.getNumBytesAsUTF8(), sizeof (address.sun_path) - 1);
++        memcpy (address.sun_path + 1, name.toRawUTF8(), bytes);
++        return (socklen_t) (offsetof (sockaddr_un, sun_path) + 1 + bytes);
++    }
++
++    static void readAll (int socket)
++    {
++        std::vector<char> buffer (65536);
++        alignas (cmsghdr) char control[CMSG_SPACE (sizeof (ucred))];
++
++        for (;;)
++        {
++            iovec data { buffer.data(), buffer.size() };
++            msghdr header{};
++            header.msg_iov = &data;
++            header.msg_iovlen = 1;
++            header.msg_control = control;
++            header.msg_controllen = sizeof (control);
++
++            const auto size = ::recvmsg (socket, &header, 0);
++
++            if (size <= 0)
++                return;
++
++            // only accept messages from the same user
++            bool sameUser = false;
++
++            for (auto* c = CMSG_FIRSTHDR (&header); c != nullptr; c = CMSG_NXTHDR (&header, c))
++                if (c->cmsg_level == SOL_SOCKET && c->cmsg_type == SCM_CREDENTIALS)
++                    sameUser = reinterpret_cast<const ucred*> (CMSG_DATA (c))->uid == getuid();
++
++            if (sameUser)
++                if (auto* mm = MessageManager::getInstanceWithoutCreating())
++                    mm->deliverBroadcastMessage (String::fromUTF8 (buffer.data(), (int) size));
++        }
++    }
++
++    int fd = -1;
++};
++
++static std::unique_ptr<LinuxBroadcastReceiver> linuxBroadcastReceiver;
++
++namespace detail
++{
++    void startReceivingBroadcasts()
++    {
++        if (linuxBroadcastReceiver == nullptr)
++            linuxBroadcastReceiver = std::make_unique<LinuxBroadcastReceiver>();
++    }
++}
++
+ //==============================================================================
+ class InternalMessageQueue
+ {
+@@ -322,6 +448,7 @@ void MessageManager::doPlatformSpecificInitialisation()
+ 
+ void MessageManager::doPlatformSpecificShutdown()
+ {
++    linuxBroadcastReceiver.reset();
+     InternalMessageQueue::deleteInstance();
+     InternalRunLoop::deleteInstance();
+ }
+@@ -337,9 +464,9 @@ bool MessageManager::postMessageToSystemQueue (MessageManager::MessageBase* cons
+     return false;
+ }
+ 
+-void MessageManager::broadcastMessage (const String&)
++void MessageManager::broadcastMessage (const String& message)
+ {
+-    // TODO
++    LinuxBroadcastReceiver::send (message);
+ }
+ 
+ namespace detail
+diff --git a/modules/juce_graphics/native/juce_Fonts_freetype.cpp b/modules/juce_graphics/native/juce_Fonts_freetype.cpp
+index 6a7e270..8809d45 100644
+--- a/modules/juce_graphics/native/juce_Fonts_freetype.cpp
++++ b/modules/juce_graphics/native/juce_Fonts_freetype.cpp
+@@ -590,7 +590,7 @@ public:
+             {
+                 FcValue value{};
+                 value.type = FcTypeString;
+-                value.u.s = unalignedPointerCast<const FcChar8*> (ftFace->face->style_name);
++                value.u.s = unalignedPointerCast<const FcChar8*> (ftFace->face->style_name != nullptr ? ftFace->face->style_name : "");
+                 FcPatternAdd (pattern.get(), FC_STYLE, value, FcFalse);
+             }
+ 
+@@ -617,13 +617,13 @@ public:
+ 
+             FcValue value{};
+             value.type = FcTypeString;
+-            value.u.s = unalignedPointerCast<const FcChar8*> (ftFace->face->family_name);
++            value.u.s = unalignedPointerCast<const FcChar8*> (ftFace->face->family_name != nullptr ? ftFace->face->family_name : "");
+             FcPatternAddWeak (pattern.get(), FC_FAMILY, value, FcFalse);
+ 
+             return fromPattern (pattern.get());
+         });
+ 
+-        if (text.isEmpty() || fallbackWithFamily->getNominalGlyphForCodepoint (*text.getCharPointer()).has_value())
++        if (text.isEmpty() || fallbackWithFamily == nullptr || fallbackWithFamily->getNominalGlyphForCodepoint (*text.getCharPointer()).has_value())
+             return fallbackWithFamily;
+ 
+         const auto fallbackWithoutFamily = fromPattern (makeBasicPattern().get());
+diff --git a/modules/juce_opengl/native/juce_OpenGL_linux.h b/modules/juce_opengl/native/juce_OpenGL_linux.h
+index 72774e3..bd3d6d7 100644
+--- a/modules/juce_opengl/native/juce_OpenGL_linux.h
++++ b/modules/juce_opengl/native/juce_OpenGL_linux.h
+@@ -166,7 +166,14 @@ public:
+ 
+         X11Symbols::getInstance()->xSync (display, False);
+ 
+-        eglDisplay = eglGetPlatformDisplay (*platformDisplayToken, display, nullptr);
++        // EGL gets its own X11 connection: Mesa reads replies on the render thread, and sharing the connection with the
++        // message thread's event loop aborts the process ("xcb_xlib_threads_sequence_lost"). Window ids are server-wide.
++        eglConnection = X11Symbols::getInstance()->xOpenDisplay (nullptr);
++
++        if (eglConnection == nullptr)
++            return;
++
++        eglDisplay = eglGetPlatformDisplay (*platformDisplayToken, eglConnection, nullptr);
+ 
+         if (eglDisplay == nullDisplay)
+             return;
+@@ -255,6 +262,9 @@ public:
+         if (eglDisplay != nullDisplay)
+             eglTerminate (eglDisplay);
+ 
++        if (eglConnection != nullptr)
++            X11Symbols::getInstance()->xCloseDisplay (eglConnection);
++
+         if (auto* peer = component.getPeer())
+         {
+             juce_LinuxRemoveRepaintListener (peer, &dummy);
+@@ -412,6 +422,7 @@ private:
+     CriticalSection mutex;
+     Component& component;
+ 
++    ::Display* eglConnection = nullptr;
+     EGLDisplay eglDisplay = nullDisplay;
+     PtrEGLContext renderContext;
+     PtrEGLSurface eglSurface;
