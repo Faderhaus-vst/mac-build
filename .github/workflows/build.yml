@@ -9,7 +9,7 @@ on:
 permissions: { contents: read }
 concurrency: { group: '${{ github.event_name }}', cancel-in-progress: true }
 env:
-  PROBE: pb-gain pb-eq-2 pb-saturation-2 pb-key-finder pb-reverb-3d pb-oscilloscope
+  PROBE: pb-gain pb-reverb-3d pb-saturation-2
   JUCE: d60b7a78030661574a615b586d9325ba7a7fa7dd
 jobs:
   plan:
@@ -18,10 +18,10 @@ jobs:
     steps:
       - id: p
         env: { IDS: '${{ inputs.ids }}' }
-        run: python3 -c "import os,json;i=(os.environ['IDS'] or os.environ['PROBE']).split();n=min(4,len(i));print('groups='+json.dumps([' '.join(i[k::n]) for k in range(n)]))" >> "$GITHUB_OUTPUT"
+        run: python3 -c "import os,json;i=(os.environ['IDS'] or os.environ['PROBE']).split();n=min(5,-(-len(i)//3));print('groups='+json.dumps([' '.join(i[k::n]) for k in range(n)]))" >> "$GITHUB_OUTPUT"
   plugins:
     needs: plan
-    runs-on: macos-26
+    runs-on: macos-26-intel   # Intel-Rechner sind schneller frei als die mit Apple-Chip; gebaut wird immer für beide
     timeout-minutes: 350
     strategy: { fail-fast: false, matrix: { group: '${{ fromJson(needs.plan.outputs.groups) }}' } }
     steps:

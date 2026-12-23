@@ -1060,7 +1060,11 @@ private:
                   : L ("Faderhaus bekommt einen festen Platz auf diesem PC und einen Eintrag im Startmenü. Updates kommen danach automatisch dorthin. Admin-Rechte sind nicht nötig.",
                        "Faderhaus gets a permanent place on this PC and a Start menu entry. Updates then arrive there automatically. No admin rights needed.");
         // Pfad ab "AppData" (der volle passt nicht in die Zeile; der Benutzerordner sagt hier nichts)
+       #if JUCE_MAC
+        const auto folder = Platform::bundleOf (SelfInstall::installedExe (paths)).getFullPathName();
+       #else
         const auto folder = SelfInstall::installedExe (paths).getParentDirectory().getFullPathName();
+       #endif
         const int cut = folder.indexOfIgnoreCase ("\\AppData\\");
         o.paths = { { L ("Ziel", "Location"), cut > 0 ? L ("…", "…") + folder.substring (cut) : folder } };
         if (! Platform::isMac)

@@ -7,8 +7,25 @@
 here=$(cd "$(dirname "$0")" && pwd); app=$(dirname "$here")
 list=$1; mkdir -p "$2"; work=$(cd "$2" && pwd); shift 2
 mkdir -p "$work"/{src,build,out,log,juce}
-export CCACHE_DIR=${CCACHE_DIR:-$work/ccache} CCACHE_BASEDIR=$work CCACHE_NOHASHDIR=1
-launcher=(); command -v ccache > /dev/null && launcher=(-DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache -DCMAKE_OBJC_COMPILER_LAUNCHER=ccache -DCMAKE_OBJCXX_COMPILER_LAUNCHER=ccache)
+# Alle Produkte werden unter demselben Pfad gebaut, damit ccache die JUCE-Dateien nur einmal übersetzt (wie unter Linux:
+# ohne "direct mode", ohne Abhängigkeits-Dateien mit Produktnamen; ohne LTO, sonst dauert jedes Linken mehrere Minuten).
+export CCACHE_DIR=${CCACHE_DIR:-$work/ccache} CCACHE_NODIRECT=1 CCACHE_MAXSIZE=5G
+cat > "$work/cc" <<'W'
+#!/bin/bash
+args=()
+while [ $# -gt 0 ]; do
+    case "$1" in
+        -flto*|-MD) ;;
+        -MT) shift ;;
+        -MF) shift; : > "$1" ;;
+        *) args+=("$1") ;;
+    esac
+    shift
+done
+exec ccache "${args[@]}"
+W
+chmod +x "$work/cc"
+launcher=(); command -v ccache > /dev/null && launcher=(-DCMAKE_C_COMPILER_LAUNCHER=$work/cc -DCMAKE_CXX_COMPILER_LAUNCHER=$work/cc -DCMAKE_OBJC_COMPILER_LAUNCHER=$work/cc -DCMAKE_OBJCXX_COMPILER_LAUNCHER=$work/cc)
 
 get_juce() {   # <Commit oder Tag> -> Ordner; je Stand nur einmal, für macOS angepasst
     local j="$work/juce/$1"
@@ -25,7 +42,7 @@ failed=0
 for id in "$@"; do
     t=$SECONDS; r=ok; note=
     IFS=$'\t' read -r _ name repo tag parts < <(grep "^$id	" "$list")
-    s="$work/src/$id"; b="$work/build/$id"; l="$work/log/$id"
+    s="$work/src/produkt"; b="$work/build/produkt"; l="$work/log/$id"
     echo "::group::$name $tag"
     rm -rf "$s" "$b" "$work/out/$id"
     {
@@ -72,6 +89,7 @@ for id in "$@"; do
     fi
     printf '%s\t%s\t%s\t%s\n' "$id" "$r" "$((SECONDS-t))" "${note:0:300}" | tee -a "$work/log/status.tsv"
     rm -rf "$b"   # 14 GB Platte
+    ccache -s 2>/dev/null | grep -i "hits\|cache size" | head -3
     echo "::endgroup::"
 done
 exit $failed

@@ -2819,7 +2819,7 @@ void LauncherComponent::resized()
 
 bool LauncherComponent::keyPressed (const KeyPress& key)
 {
-    if (key == KeyPress ('k', ModifierKeys::ctrlModifier, 0))
+    if (key == KeyPress ('k', ModifierKeys::commandModifier, 0))
     {
         search.focus();
         return true;

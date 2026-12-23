@@ -52,6 +52,8 @@
         if (const File packages (arg ("--packages")); arg ("--packages").isNotEmpty())
         {
             int plugins = 0, programs = 0;
+            const Product* sample = nullptr;
+            File sampleZip;
             for (auto& p : products)
                 for (auto kind : { K::app, K::vst3, K::standalone })
                 {
@@ -71,14 +73,8 @@
                     if (problem.isEmpty() && (d.version.isEmpty() || d.version == "?"))                            problem = "keine Version";
                     if (problem.isEmpty() && access (binary.getFullPathName().toRawUTF8(), X_OK) != 0)              problem = "nicht ausfuehrbar";
                     if (problem.isEmpty() && ! signatureOk (Platform::bundleOf (binary)))                          problem = "Signatur ungueltig";
-
-                    if (problem.isEmpty() && kind == K::vst3 && plugins == 0)
-                    {
-                        DynamicLibrary lib;
-                        if (! lib.open (binary.getFullPathName()))         problem = "laesst sich nicht laden";
-                        else if (! Platform::isFileInUse (binary))         problem = "geladenes Plugin nicht erkannt";
-                        else if (Installer::uninstall (p).ok)              problem = "geladenes Plugin wurde entfernt";
-                    }
+                    if (problem.isEmpty() && kind == K::vst3)
+                        sample = &p, sampleZip = zip;
                     if (problem.isEmpty())
                         problem = Installer::uninstall (p).error;
                     if (problem.isEmpty() && (Installer::detect (p).any() || target.exists()))
@@ -88,6 +84,16 @@
                     else                      (kind == K::vst3 ? plugins : programs)++;
                 }
             check (plugins > 0, String (plugins) + " Plugins und " + String (programs) + " Programme installiert, aktualisiert und entfernt");
+
+            // Zuletzt, denn macOS gibt ein einmal geladenes Plugin (Objective-C) bis zum Programmende nicht mehr frei
+            if (sample != nullptr && Installer::install (*sample, K::vst3, sampleZip, {}).ok)
+            {
+                const auto binary = Installer::versionFileOf (K::vst3, Installer::getTarget (*sample, K::vst3));
+                DynamicLibrary lib;
+                check (lib.open (binary.getFullPathName()), sample->name + " laesst sich laden");
+                check (Platform::isFileInUse (binary), "geladenes Plugin erkannt");
+                check (! Installer::uninstall (*sample).ok && Installer::detect (*sample).vst3, "geladenes Plugin wird nicht entfernt");
+            }
         }
 
         report << (allOk ? "ALLE PRUEFUNGEN BESTANDEN\n" : "MINDESTENS EINE PRUEFUNG FEHLGESCHLAGEN\n");

@@ -1,3 +1,4 @@
+#include "Platform.h"
 #include "Shell.h"
 #include "SupportNudge.h"
 
@@ -118,7 +119,7 @@ void SearchField::paint (Graphics& g)
 
     // Tastenhinweis
     const auto f = pb::sans (11.0f, ds::Weight::semiBold, false, 0.06f);
-    const String kbd (L ("STRG K", "CTRL K"));
+    const String kbd ((Platform::isMac ? String::fromUTF8 ("⌘ K") : L ("STRG K", "CTRL K")));
     const float kw = pb::textWidth (f, kbd) + 14.0f;
     const auto k = Rectangle<float> (kw, 22.0f).withPosition (r.getRight() - 10.0f - kw, r.getCentreY() - 11.0f);
     g.setColour (t.fh.fill);
@@ -138,7 +139,7 @@ void SearchField::paint (Graphics& g)
 
 void SearchField::resized()
 {
-    const float kw = pb::textWidth (pb::sans (11.0f, ds::Weight::semiBold, false, 0.06f), L ("STRG K", "CTRL K")) + 14.0f;
+    const float kw = pb::textWidth (pb::sans (11.0f, ds::Weight::semiBold, false, 0.06f), (Platform::isMac ? String::fromUTF8 ("⌘ K") : L ("STRG K", "CTRL K"))) + 14.0f;
     editor.setBounds (getLocalBounds().withTrimmedLeft (16 + 18 + 12).withTrimmedRight ((int) kw + 10 + 12));
 }
 
