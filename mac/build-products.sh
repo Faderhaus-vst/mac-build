@@ -38,6 +38,15 @@ get_juce() {   # <Commit oder Tag> -> Ordner; je Stand nur einmal, für macOS an
     echo "$j"
 }
 
+neighbour() {   # <id> <Ordner>: angepasster Quellcode eines anderen Produkts
+    [ -f "$2/.ok" ] && return
+    local repo tag; IFS=$'\t' read -r _ _ repo tag _ < <(grep "^$1	" "$list")
+    rm -rf "$2"; mkdir -p "$(dirname "$2")"
+    { git clone -q -c advice.detachedHead=false --depth 1 --branch "$tag" "https://github.com/$repo.git" "$2" \
+        && { [ ! -f "$app/linux/patches/$1.patch" ] || git -C "$2" apply --whitespace=nowarn "$app/linux/patches/$1.patch"; } \
+        && python3 "$here/adapt.py" "$2" && touch "$2/.ok"; } >> "$l.get" 2>&1 || echo "Nachbar $1 fehlt" | tee -a "$l.get"
+}
+
 failed=0
 for id in "$@"; do
     t=$SECONDS; r=ok; note=
@@ -69,6 +78,21 @@ for id in "$@"; do
         fi
     } > "$l.get" 2>&1
     [ $r = ok ] || note=$(tail -2 "$l.get" | tr '\n\t' '  ')
+
+    # Produkte, die Quellen anderer Produkte einbauen
+    if [ $r = ok ]; then
+        case $id in
+            pb-viewer) neighbour pb-visuals "$work/nachbar/PB Visuals"; extra+=("-DFHVIS_ENGINE_PATH=$work/nachbar/PB Visuals/Engine") ;;
+            pb-visuals) git clone -q --depth 1 https://github.com/Faderhaus-vst/fh-visuals-scenes.git "$work/src/fh-visuals-scenes" 2>> "$l.get" || true ;;
+            pb-master) export FH_MODULES_DIR="$work/nachbar"
+                       python3 - "$s/tools/import_modules.py" > "$work/module.txt" <<'P'
+import re, sys
+for n in re.findall(r'^\s*\("\w+",\s*"(PB [^"]+)"\)', open(sys.argv[1], encoding='utf8').read(), re.M):
+    print(n)
+P
+                       while read -r m; do neighbour "$(echo "$m" | tr 'A-Z ' 'a-z-')" "$work/nachbar/$m"; done < "$work/module.txt" ;;
+        esac
+    fi
 
     if [ $r = ok ]; then
         if ! cmake -S "$s" -B "$b" -G Ninja -DCMAKE_BUILD_TYPE=Release "-DCMAKE_OSX_ARCHITECTURES=arm64;x86_64" -DCMAKE_OSX_DEPLOYMENT_TARGET=11.0 \

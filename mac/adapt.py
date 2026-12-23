@@ -60,6 +60,61 @@ def sync_check(s):
     s = s.replace('#elif defined (__linux__)\n #include <juce_events', '#elif defined (__APPLE__)\n #include <CoreFoundation/CoreFoundation.h>\n#elif defined (__linux__)\n #include <juce_events')
     return s.replace('           #else\n            while (juce::detail::dispatch', '           #elif defined (__APPLE__)\n            CFRunLoopRunInMode (kCFRunLoopDefaultMode, 0.002, false);\n           #else\n            while (juce::detail::dispatch')
 
+FILES = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'files')
+
+def place(name, target, before=''):
+    with open(os.path.join(FILES, name), encoding='utf8') as f:
+        text = before + f.read()
+    with open(os.path.join(root, target), 'w', encoding='utf8', newline='\n') as f:
+        f.write(text)
+    changed.append(target)
+
+def replace(path, *pairs):
+    """Ersetzt genau; fehlt eine Stelle, bricht der Bau ab statt still etwas Falsches zu bauen."""
+    def change(s):
+        for a, b in pairs:
+            if b in s:
+                continue
+            if a not in s:
+                sys.exit(f'{path}: Stelle nicht gefunden: {a[:80]}')
+            s = s.replace(a, b)
+        return s
+    edit(os.path.join(root, path), change)
+
+ARC = 'set_source_files_properties(%s PROPERTIES COMPILE_OPTIONS "-fobjc-arc")\n'
+FRAMEWORKS = '"-framework OpenGL" "-framework AVFoundation" "-framework CoreMedia" "-framework CoreVideo" "-framework VideoToolbox"'
+has = lambda path: os.path.exists(os.path.join(root, path))
+
+if has('Engine/FhVisEngine.cmake'):   # FH Visuals
+    place('EglContext.h', 'Engine/EglContext.h')
+    place('VideoReaderMac.mm', 'Engine/VideoReaderMac.mm')
+    place('Mp4WriterMac.mm', 'Io/Mp4WriterMac.mm')
+    place('LoopbackCaptureMac.cpp', 'Io/LoopbackCaptureMac.cpp')
+    replace('Engine/FhVisEngine.cmake',
+            ('"/VideoReaderLinux.cpp")', '"/VideoReaderMac.mm")\n    ' + ARC.strip() % '${FHVIS_ENGINE_DIR}/VideoReaderMac.mm'),
+            ('target_link_libraries(${target} PRIVATE EGL)', 'target_link_libraries(${target} PRIVATE %s)' % FRAMEWORKS))
+    replace('CMakeLists.txt', ('Io/Mp4WriterLinux.cpp)', 'Io/Mp4WriterMac.mm)\n    ' + ARC.strip() % 'Io/Mp4WriterMac.mm'),
+            ('Io/LoopbackCaptureLinux.cpp', 'Io/LoopbackCaptureMac.cpp'))
+if has('Source/VisualsBridge.cpp'):   # FH Viewer: GLSL 1.20, also ein Kontext mit OpenGL 2.1
+    place('EglContext.h', 'Source/EglContext.h', '#define FH_GL_LEGACY 1\n')
+    place('Mp4WriterMac.mm', 'Source/Mp4WriterMac.mm')
+    replace('CMakeLists.txt', ('"Source/Mp4WriterLinux.cpp")', '"Source/Mp4WriterMac.mm")\n    ' + ARC.strip() % 'Source/Mp4WriterMac.mm'),
+            ('target_link_libraries(PbViewer PRIVATE EGL)', 'target_link_libraries(PbViewer PRIVATE %s)' % FRAMEWORKS))
+    def bridge(s):
+        if 'CGLGetCurrentContext' in s:
+            return s
+        s = s.replace(' #include <EGL/egl.h>', ' #define GL_SILENCE_DEPRECATION 1\n #include <OpenGL/OpenGL.h>')
+        return re.sub(r'(       #else\n)        EGLDisplay display.*?\n        }\n(       #endif)',
+                      r'\1        CGLContextObj context = CGLGetCurrentContext();\n        ~RestoreContext()   { CGLSetCurrentContext (context); }\n\2', s, flags=re.S)
+    edit(os.path.join(root, 'Source/VisualsBridge.cpp'), bridge)
+if has('Source/App/VirtualMidiPort.cpp'):   # Critter Band
+    replace('Source/App/Main.cpp', ('#if JUCE_LINUX\n        setUsingNativeTitleBar (true);', '#if JUCE_LINUX || JUCE_MAC\n        setUsingNativeTitleBar (true);'))
+    replace('Source/PluginEditor.h', ('#if JUCE_LINUX\n    static constexpr int titleHeight', '#if JUCE_LINUX || JUCE_MAC\n    static constexpr int titleHeight'))
+    replace('Tests/HostTest.cpp', ('#else\nnamespace juce::detail { bool dispatch', '#elif defined (__APPLE__)\n #include <CoreFoundation/CoreFoundation.h>\n#else\nnamespace juce::detail { bool dispatch'),
+            ('       #else\n        while (juce::detail::dispatch', '       #elif defined (__APPLE__)\n        CFRunLoopRunInMode (kCFRunLoopDefaultMode, 0.002, false);\n       #else\n        while (juce::detail::dispatch'))
+if has('CMakeLists.txt') and (has('Engine/FhVisEngine.cmake') or has('Source/VisualsBridge.cpp')):
+    edit(os.path.join(root, 'CMakeLists.txt'), lambda s: s if 'enable_language(OBJCXX)' in s else re.sub(r'(?m)^(project\s*\([^)]*\))', r'\1\nenable_language(OBJCXX)', s, count=1))
+
 for folder, dirs, files in os.walk(root):
     dirs[:] = [d for d in dirs if d not in ('.git', 'libs', 'build', '_deps')]
     for name in files:

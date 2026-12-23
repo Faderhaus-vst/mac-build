@@ -1,6 +1,6 @@
 # Faderhaus für macOS
 
-Stand 23.12.2026: Code und Bauablauf geschrieben, noch nie auf einem Mac gebaut (dafür fehlt das Bau-Repo).
+Stand 23.12.2026: App und erste Plugins gebaut und auf einem Intel-Mac geöffnet, nichts veröffentlicht.
 
 - App: `Source/PlatformMac.mm`. Programme: `/Applications` bzw. `~/Applications`, Plugins: `~/Library/Audio/Plug-Ins/VST3/Faderhaus`,
   Einstellungen: `~/Library/Application Support/Faderhaus`. Nirgends Admin-Rechte.
@@ -12,5 +12,5 @@ Stand 23.12.2026: Code und Bauablauf geschrieben, noch nie auf einem Mac gebaut 
 - Dateinamen wie Windows mit `-Mac` vor der Endung (`FHGain-Mac.vst3.zip`), App: `Faderhaus-Mac.zip`. Ausnahmen im Katalog unter `"mac"`.
 - Ohne Entwicklerkonto ad hoc signiert; mit Konto `SIGN_ID` setzen und danach `notarize.sh`.
 
-Handarbeit nötig: FH Viewer und FH Visuals (OpenGL-Kontext, Video-Export, Ton-Mitschnitt), Critter Band (MIDI), Vocal Chain und
-Audio Splitter (Windows-Audio), VST2-Ordner in FH Split/Mixer ungeprüft. Kein Audio Unit, also nicht in Logic Pro und GarageBand.
+FH Viewer, FH Visuals und Critter Band haben eigene Mac-Teile (`files/`, am Ende von `adapt.py`). Offen: Vocal Chain und
+Audio Splitter (Windows-Audio), System-Audio-Mitschnitt in Visuals, VST2-Ordner in FH Split/Mixer ungeprüft. Kein Audio Unit, also nicht in Logic Pro und GarageBand.

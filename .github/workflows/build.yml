@@ -7,9 +7,9 @@ on:
     inputs:
       ids: { description: 'Produkte (Leerzeichen), leer = Probe', required: false, default: '' }
 permissions: { contents: read }
-concurrency: { group: '${{ github.event_name }}', cancel-in-progress: true }
+concurrency: { group: '${{ github.event_name }}', cancel-in-progress: ${{ github.event_name == 'push' }} }
 env:
-  PROBE: pb-gain pb-reverb-3d pb-saturation-2
+  PROBE: pb-visuals pb-viewer hummingbird pb-master
   JUCE: d60b7a78030661574a615b586d9325ba7a7fa7dd
 jobs:
   plan:
