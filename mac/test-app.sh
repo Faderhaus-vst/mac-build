@@ -19,7 +19,12 @@ kill $pid 2>/dev/null; wait $pid 2>/dev/null
 if [ -f "$packages/fl-updater/FHFLUpdater-Mac.zip" ]; then
     ditto -x -k "$packages/fl-updater/FHFLUpdater-Mac.zip" "$work/flu"; flu="$work/flu/FH FL Updater.app/Contents/MacOS/FH FL Updater"
     for t in fltest installtest synctest; do limit "$flu" --$t "$work/flu"; f="$work/flu/$t.txt"; echo "== FL Updater $t"; cat "$f"; cp "$f" "$report/flu-$t.txt"; grep -q "^ALLES OK" "$f" || failed=1; done
-    limit "$flu" --checkonly "$work/flu/check.txt"; echo "== FL Updater, Abfrage"; cat "$work/flu/check.txt"; cp "$work/flu/check.txt" "$report/flu-check.txt"
+    if [ -n "$CI" ] && [ ! -e "/Applications/FL Studio 2026.app" ]; then   # nur auf dem Bau-Rechner: eine alte Fassung vortäuschen
+        c="/Applications/FL Studio 2026.app/Contents"; mkdir -p "$c/MacOS"; printf '#!/bin/sh
+' > "$c/MacOS/OsxFL"
+        plutil -create xml1 "$c/Info.plist"; plutil -insert CFBundleShortVersionString -string 26.1.0.1 "$c/Info.plist"
+    fi
+    limit "$flu" --checkonly "$work/flu/check.txt"; echo "== FL Updater, Abfrage"; cat "$work/flu/check.txt"; [ -z "$CI" ] || grep -q "installed=26.1.0.1" "$work/flu/check.txt" || failed=1; cp "$work/flu/check.txt" "$report/flu-check.txt"
     "$flu" & pid=$!; sleep 12; kill -0 $pid 2>/dev/null || { echo "FL Updater beendet sich nach dem Start"; failed=1; }
     screencapture -x "$report/fl-updater.png" || true; kill $pid 2>/dev/null; wait $pid 2>/dev/null
 fi

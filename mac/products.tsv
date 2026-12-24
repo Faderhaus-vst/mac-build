@@ -1,3 +1,5 @@
+vocal-chain	Vocal Chain	Faderhaus-vst/vocal-chain	v1.5.0	{"app": {"asset": "VocalChain.exe", "folder": "Vocal Chain", "exe": "Vocal Chain.exe"}}
+audio-splitter	Audio Splitter	Faderhaus-vst/audio-splitter	v1.2.0	{"app": {"asset": "AudioSplitter.exe", "folder": "Audio Splitter", "exe": "Audio Splitter.exe"}}
 fl-updater	FH FL Updater	Faderhaus-vst/fl-updater	v1.0.0	{"app": {"asset": "FHFLUpdater.exe", "folder": "FH FL Updater", "exe": "FH FL Updater.exe"}}
 vocal-denoise	FH Vocal Denoise	Faderhaus-vst/fh-vocal-denoise	v1.2.1	{"vst3": {"asset": "FHVocalDenoise.vst3.zip", "bundle": "FH Vocal Denoise.vst3", "oldBundles": ["Vocal Denoise.vst3", "PB Vocal Denoise.vst3"]}}
 vocal-limiter	FH Vocal Limiter	Faderhaus-vst/fh-vocal-limiter	v1.2.1	{"vst3": {"asset": "FHVocalLimiter.vst3.zip", "bundle": "FH Vocal Limiter.vst3", "oldBundles": ["Vocal Limiter.vst3", "PB Vocal Limiter.vst3"]}}

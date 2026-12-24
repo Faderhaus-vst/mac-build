@@ -2,7 +2,7 @@
 """Passt den Quellcode eines Produkts bzw. JUCE für macOS an: adapt.py <Ordner> [--juce]
 Läuft NACH linux/patches/<id>.patch: die Linux-Anpassungen (Clang-/GCC-Korrekturen, gemeinsamer Speicher) gelten auf dem
 Mac fast alle auch. Hier stehen nur die Unterschiede. Mehrfach aufrufen schadet nicht."""
-import os, re, sys
+import os, re, subprocess, sys
 
 root = sys.argv[1]
 changed = []
@@ -139,5 +139,8 @@ for folder, dirs, files in os.walk(root):
                 edit(path, sync_check)
             if name == 'PluginBrowser.cpp':
                 edit(path, lambda s: s.replace('JUCE_LINUX ? "*.vst3;*.so"', 'JUCE_MAC ? "*.vst3;*.vst" : JUCE_LINUX ? "*.vst3;*.so"'))
+
+if has('Source/PulseAudioDevices.h'):   # Vocal Chain, Audio Splitter
+    subprocess.run([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'apps.py'), root], check=True)
 
 print(os.path.basename(os.path.abspath(root)), changed or 'nichts anzupassen')

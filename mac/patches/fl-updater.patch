@@ -507,7 +507,7 @@ index 0000000..06075b3
 +                item.name = app.getFileNameWithoutExtension();
 +                item.version = Platform::getFileVersion (contents.getChildFile ("Info.plist"));
 +                for (auto& f : program)
-+                    if (item.exe == File() || f.getFileNameWithoutExtension().startsWithIgnoreCase ("FL"))
++                    if (item.exe == File() || f.getFileName() == "OsxFL")
 +                        item.exe = f;
 +                item.found = item.version.isNotEmpty();
 +                if (item.found && (! best.found || compareVersions (item.version, best.version) > 0))

@@ -12,5 +12,5 @@ Stand 23.12.2026: App und erste Plugins gebaut und auf einem Intel-Mac geöffnet
 - Dateinamen wie Windows mit `-Mac` vor der Endung (`FHGain-Mac.vst3.zip`), App: `Faderhaus-Mac.zip`. Ausnahmen im Katalog unter `"mac"`.
 - Ohne Entwicklerkonto ad hoc signiert; mit Konto `SIGN_ID` setzen und danach `notarize.sh`.
 
-FH Viewer, FH Visuals und Critter Band haben eigene Mac-Teile (`files/`, am Ende von `adapt.py`). Offen: Vocal Chain und
-Audio Splitter (Windows-Audio), System-Audio-Mitschnitt in Visuals, VST2-Ordner in FH Split/Mixer ungeprüft. Kein Audio Unit, also nicht in Logic Pro und GarageBand.
+FH Viewer, FH Visuals und Critter Band haben eigene Mac-Teile (`files/`, am Ende von `adapt.py`), Vocal Chain und Audio Splitter in `apps.py` (virtuelles Kabel: BlackHole),
+FH FL Updater in `patches/`. Offen: System-Audio-Mitschnitt in Visuals, VST2 in FH Split/Mixer ungeprüft. Kein Audio Unit, also nicht in Logic Pro und GarageBand.

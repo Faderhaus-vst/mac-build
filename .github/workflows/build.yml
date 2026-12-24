@@ -77,5 +77,8 @@ jobs:
       - if: always()
         run: bash mac/test-app.sh got/app/Faderhaus-Mac.zip packages report
       - if: always()
+        timeout-minutes: 25
+        run: bash mac/test-audio.sh packages report
+      - if: always()
         uses: actions/upload-artifact@v7
         with: { name: 'report-${{ matrix.os }}', path: report }
