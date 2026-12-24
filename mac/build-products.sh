@@ -107,6 +107,16 @@ P
         esac
     fi
 
+    if [ $r = ok ] && [ -n "$DEBUG_ASAN" ]; then
+        cmake -S "$s" -B "$b" -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_DEPLOYMENT_TARGET=11.0 "-DCMAKE_CXX_FLAGS=-fsanitize=address -g1 -O1 -fno-omit-frame-pointer"               "-DCMAKE_OBJCXX_FLAGS=-fsanitize=address -g1 -O1" -DCMAKE_EXE_LINKER_FLAGS=-fsanitize=address -DCMAKE_MODULE_LINKER_FLAGS=-fsanitize=address "${extra[@]}" > "$l.cfg" 2>&1
+        ninja -C "$b" -t targets all | grep -oE "^[A-Za-z0-9]*(EditorSnapshot|PluginTest):" | tr -d : | sort -u > "$work/ziele.txt"; cat "$work/ziele.txt"
+        ninja -C "$b" $(cat "$work/ziele.txt") > "$l.build" 2>&1; tail -3 "$l.build"
+        while read -r z; do
+            p=$(find "$b" -type f -name "$z" -perm +111 | head -1); echo "== $z ($p)"
+            ASAN_OPTIONS=detect_container_overflow=0 perl -e 'alarm shift; exec @ARGV' 600 "$p" "$work/bild.png" light > "$l.$z.txt" 2>&1; echo "Exit $?"; grep -A40 "ERROR: AddressSanitizer" "$l.$z.txt" | head -60; tail -5 "$l.$z.txt"
+        done < "$work/ziele.txt"
+        rm -rf "$b"; echo "::endgroup::"; continue
+    fi
     if [ $r = ok ]; then
         if ! cmake -S "$s" -B "$b" -G Ninja -DCMAKE_BUILD_TYPE=Release "-DCMAKE_OSX_ARCHITECTURES=arm64;x86_64" -DCMAKE_OSX_DEPLOYMENT_TARGET=11.0 \
                    -DMICROWAVE_INSTALL_AFTER_BUILD=OFF -DVD_INSTALL_AFTER_BUILD=OFF -DVL_INSTALL_AFTER_BUILD=OFF -DVC_INSTALL_AFTER_BUILD=OFF -DNG_INSTALL_AFTER_BUILD=OFF "${launcher[@]}" "${extra[@]}" > "$l.cfg" 2>&1; then

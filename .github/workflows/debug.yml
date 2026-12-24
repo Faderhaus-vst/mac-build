@@ -1,0 +1,18 @@
+# Von Hand: baut Produkte mit AddressSanitizer (nur für diesen Rechner) und lässt Plugin-Test und Editor-Bild laufen.
+name: Debug
+on:
+  workflow_dispatch:
+    inputs:
+      ids: { description: 'Produkte (Leerzeichen)', required: true }
+permissions: { contents: read }
+jobs:
+  asan:
+    runs-on: macos-15-intel
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v7
+      - env: { IDS: '${{ inputs.ids }}', DEBUG_ASAN: '1' }
+        run: bash mac/build-products.sh mac/products.tsv work $IDS || true
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with: { name: log, path: work/log }

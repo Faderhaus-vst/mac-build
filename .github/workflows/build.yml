@@ -11,7 +11,7 @@ concurrency:
   group: ${{ github.event_name }}
   cancel-in-progress: ${{ github.event_name == 'push' }}
 env:
-  PROBE: pb-visuals pb-viewer hummingbird pb-master shufflefx pb-mixer vocal-denoise vocal-limiter vocal-compressor noise-gate pb-reverb-3d pb-eq-2
+  PROBE: vocal-chain audio-splitter fl-updater pb-master shufflefx
   JUCE: d60b7a78030661574a615b586d9325ba7a7fa7dd
 jobs:
   plan:
