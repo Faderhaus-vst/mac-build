@@ -11,7 +11,7 @@ concurrency:
   group: ${{ github.event_name }}
   cancel-in-progress: ${{ github.event_name == 'push' }}
 env:
-  PROBE: pb-visuals pb-viewer hummingbird pb-master
+  PROBE: pb-visuals pb-viewer hummingbird pb-master pb-gain
   JUCE: d60b7a78030661574a615b586d9325ba7a7fa7dd
 jobs:
   plan:
@@ -23,28 +23,36 @@ jobs:
         run: python3 -c "import os,json;i=(os.environ['IDS'] or os.environ['PROBE']).split();n=min(5,-(-len(i)//3));print('groups='+json.dumps([' '.join(i[k::n]) for k in range(n)]))" >> "$GITHUB_OUTPUT"
   plugins:
     needs: plan
-    runs-on: macos-26-intel   # Intel-Rechner sind schneller frei als die mit Apple-Chip; gebaut wird immer für beide
-    timeout-minutes: 350
+    runs-on: macos-15-intel   # Intel-Rechner sind schneller frei als die mit Apple-Chip; gebaut wird immer für beide
+    timeout-minutes: 340
     strategy: { fail-fast: false, matrix: { group: '${{ fromJson(needs.plan.outputs.groups) }}' } }
     steps:
       - uses: actions/checkout@v7
-      - run: brew install ninja ccache || true
-      - uses: actions/cache@v6
-        with: { path: work/ccache, key: 'ccache-${{ strategy.job-index }}-${{ github.run_id }}', restore-keys: 'ccache-' }
-      - env: { GROUP: '${{ matrix.group }}' }
+      - name: ccache   # fertiges Programm statt brew: das baute es stundenlang selbst; ninja ist schon da
+        timeout-minutes: 5
+        run: |
+          curl -fsSL -o ccache.tgz https://github.com/ccache/ccache/releases/download/v4.14.4/ccache-4.14.4-darwin.tar.gz
+          echo "de1429cbcd37d761c5b01153aa99f6f7df7b9a6796d0bd6661bea72782954c72  ccache.tgz" | shasum -a 256 -c
+          mkdir -p "$HOME/bin" && tar -xzf ccache.tgz -C "$HOME/bin" --strip-components 1 && echo "$HOME/bin" >> "$GITHUB_PATH"
+      - uses: actions/cache/restore@v6
+        with: { path: work/ccache, key: 'ccache15-${{ strategy.job-index }}-${{ github.run_id }}', restore-keys: 'ccache15-' }
+      - env: { GROUP: '${{ matrix.group }}', MAX_SECONDS: 17000 }   # danach kein neues Produkt mehr, damit Ergebnisse gesichert werden
+        timeout-minutes: 325
         run: bash mac/build-products.sh mac/products.tsv work $GROUP
       - if: always()
         uses: actions/upload-artifact@v7
         with: { name: 'plugins-${{ strategy.job-index }}', path: work/out }
       - if: always()
+        uses: actions/cache/save@v6
+        with: { path: work/ccache, key: 'ccache15-${{ strategy.job-index }}-${{ github.run_id }}' }
+      - if: always()
         uses: actions/upload-artifact@v7
         with: { name: 'log-${{ strategy.job-index }}', path: work/log }
   app:
-    runs-on: macos-26
+    runs-on: macos-15-intel
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@v7
-      - run: brew install ninja || true
       - run: |
           git init -q juce && cd juce && git fetch -q --depth 1 https://github.com/juce-framework/JUCE.git $JUCE && git checkout -q FETCH_HEAD
           cd .. && python3 mac/adapt.py juce --juce

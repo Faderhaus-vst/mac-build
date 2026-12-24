@@ -19,7 +19,7 @@ index 7464e8c..a27465e 100644
  
          const bool isVst3 = f.hasFileExtension ("vst3");
 -        const bool isVst2 = f.hasFileExtension ("dll");
-+        const bool isVst2 = f.hasFileExtension (JUCE_LINUX ? "so" : "dll");
++        const bool isVst2 = f.hasFileExtension (SystemStats::getOperatingSystemType() == SystemStats::Linux ? "so" : "dll");
          if (! isVst3 && ! (isVst2 && vst2))
              return;
  

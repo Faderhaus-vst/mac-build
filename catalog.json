@@ -174,6 +174,23 @@
       }
     },
     {
+      "id": "fl-updater",
+      "name": "FH FL Updater",
+      "description": "Hält FL Studio aktuell: zeigt installierte und neueste Version, lädt den offiziellen Installer und installiert ihn – auch ohne Klicks, als Reparatur oder als andere Version. Mit Sample Packs wie in Faderhaus.",
+      "description_en": "Keeps FL Studio up to date: shows the installed and latest version, downloads the official installer and installs it – also without clicks, as a repair or as another version. With sample packs like in Faderhaus.",
+      "repo": "Faderhaus-vst/fl-updater",
+      "category": "Werkzeuge & Apps",
+      "collections": [
+        "apps"
+      ],
+      "logo": "Resources/fl-updater-icon.svg",
+      "colour": "#fb9244",
+      "app": {
+        "asset": "FHFLUpdater.exe",
+        "folder": "FH FL Updater",
+        "exe": "FH FL Updater.exe"
+      }
+    },    {
       "id": "vocal-denoise",
       "name": "FH Vocal Denoise",
       "description": "Lernt das Grundrauschen deines Mikrofons und entfernt es, mit 11,6 ms Latenz.",
@@ -222,8 +239,8 @@
     {
       "id": "microwave",
       "name": "FH Microwave",
-      "description": "Distortion mit fünf Modi in einer Achtziger-Mikrowelle: Clipper, Fast Dist, Tube Amp, Thermal Clip, Blackout.",
-      "description_en": "Distortion with five modes in an eighties microwave: Clipper, Fast Dist, Tube Amp, Thermal Clip, Blackout.",
+      "description": "Distortion mit sechs Modi in einer Achtziger-Mikrowelle: Clipper, Fast Dist, Tube Amp, Thermal Clip, Blackout, Wavefold.",
+      "description_en": "Distortion with six modes in an eighties microwave: Clipper, Fast Dist, Tube Amp, Thermal Clip, Blackout, Wavefold.",
       "repo": "Faderhaus-vst/fh-microwave",
       "category": "Verzerrung",
       "collections": [
@@ -272,6 +289,24 @@
       }
     },
     {
+      "id": "fh-hype-fx",
+      "name": "FH Hype FX",
+      "description": "Kreativ-Werkzeugkasten für Vocals und Instrumentals: Riser, Stutter, Tape-Stop, Reverse, Throw, Glitch und Impacts. Phrase einfangen oder mit Record on Play aufnehmen, formen und nur den Effekt als WAV in die DAW ziehen, im Raster. Ohne Latenz.",
+      "description_en": "Creative FX toolbox for vocals and instrumentals: riser, stutter, tape stop, reverse, throw, glitch and impacts. Grab a phrase or record on play, shape it and drag only the effect into your DAW as a WAV, on the grid. Zero latency.",
+      "repo": "Faderhaus-vst/fh-hype-fx",
+      "category": "Pitch & Effekte",
+      "collections": [
+        "more"
+      ],
+      "logo": "Resources/logo.svg",
+      "icon": "icons/v1/fh-hype-fx.svg",
+      "colour": "#ff4f9a",
+      "vst3": {
+        "asset": "FHHypeFX.vst3.zip",
+        "bundle": "FH Hype FX.vst3"
+      }
+    },
+    {
       "id": "hummingbird",
       "name": "Critter Band",
       "description": "Programm neben deiner DAW, das sie wie ein MIDI-Keyboard spielt: Sing ins Mikro, Hummingbird macht die Melodie, Bee passende Akkorde und Frog aus Beatbox Kick, Snare und Hi-Hat. Mit Edit-Modus, Piano-Roll und MIDI-Export.",
@@ -282,6 +317,7 @@
         "instruments",
         "apps"
       ],
+      "icon": "icons/v1/critter-band.svg",
       "logo": "Resources/logo.svg",
       "colour": "#16a37a",
       "standalone": {

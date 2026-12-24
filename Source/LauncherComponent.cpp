@@ -483,6 +483,7 @@ LauncherComponent::~LauncherComponent()
     shuttingDown->store (true);
     previewPool.removeAllJobs (true, 5000);
     pool.removeAllJobs (true, 20000);
+    imagePool.removeAllJobs (true, 20000);
     homeViewport.setViewedComponent (nullptr, false);
     helpViewport.setViewedComponent (nullptr, false);
     licensesViewport.setViewedComponent (nullptr, false);
@@ -1488,9 +1489,12 @@ void LauncherComponent::refreshPublic()
             if (fetches.empty() || testRun)
                 return;
 
-            sp->pool.addJob ([sp, fetches, stop = sp->shuttingDown]
-            {
-                for (auto& f : fetches)
+            // Je Bild ein Auftrag. Laufen vom letzten Prüfen noch welche, holt das nächste Prüfen den Rest.
+            if (sp->imagePool.getNumJobs() > 0)
+                return;
+
+            for (auto& f : fetches)
+                sp->imagePool.addJob ([sp, f, stop = sp->shuttingDown]
                 {
                     if (stop->load())
                         return;
@@ -1512,7 +1516,7 @@ void LauncherComponent::refreshPublic()
                                         markCacheVersion (f.cache, f.version);
                                 }
                             });
-                        continue;
+                        return;
                     }
 
                     MessageManager::callAsync ([sp, f, bytes]
@@ -1525,8 +1529,7 @@ void LauncherComponent::refreshPublic()
                             sp->applyLogo (f.id, bytes.toString(), true);
                         markCacheVersion (f.cache, f.version);
                     });
-                }
-            });
+                });
         });
     });
 }

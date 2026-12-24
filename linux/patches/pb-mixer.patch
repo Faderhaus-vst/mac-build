@@ -7,7 +7,7 @@ index b0823f1..c66e916 100644
      fileButton.onClick = [this]
      {
 -        chooser = std::make_unique<FileChooser> (title, File(), catalog.canHostVst2() ? "*.vst3;*.dll" : "*.vst3");
-+        chooser = std::make_unique<FileChooser> (title, File(), catalog.canHostVst2() ? (JUCE_LINUX ? "*.vst3;*.so" : "*.vst3;*.dll") : "*.vst3");
++        chooser = std::make_unique<FileChooser> (title, File(), catalog.canHostVst2() ? (SystemStats::getOperatingSystemType() == SystemStats::Linux ? "*.vst3;*.so" : "*.vst3;*.dll") : "*.vst3");
          chooser->launchAsync (FileBrowserComponent::openMode | FileBrowserComponent::canSelectFiles | FileBrowserComponent::canSelectDirectories,
                                [this] (const FileChooser& fc)
                                {
@@ -32,7 +32,7 @@ index 11fa70a..c4f2466 100644
  
          const bool isVst3 = f.hasFileExtension ("vst3");
 -        const bool isVst2 = f.hasFileExtension ("dll");
-+        const bool isVst2 = f.hasFileExtension (JUCE_LINUX ? "so" : "dll");
++        const bool isVst2 = f.hasFileExtension (SystemStats::getOperatingSystemType() == SystemStats::Linux ? "so" : "dll");
          if (! isVst3 && ! (isVst2 && vst2))
              return;
  

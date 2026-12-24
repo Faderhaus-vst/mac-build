@@ -41,7 +41,10 @@ for app, button in (('audio-splitter', ('Als Ausgabe einstellen', 'Set as output
         '    /** Gerade wirksame Sprache. */\n    bool isGerman();\n',
         '''    /** Gerade wirksame Sprache. */
     bool isGerman();
-   #if JUCE_LINUX
+   #if ! JUCE_LINUX
+    constexpr bool isLinux = false;
+   #else
+    constexpr bool isLinux = true;
     /** Text, der unter Linux anders lautet (LinuxTexts.inc), in der wirksamen Sprache; sonst nullptr. */
     const char* linuxText (const char* german);
    #endif
@@ -189,7 +192,7 @@ rewrite(A + 'Source/SplitterEngine.cpp',
 '''))
 
 rewrite(A + 'Source/MainComponent.cpp',
-        ('getBoolValue ("closeToTray", true)', 'getBoolValue ("closeToTray", ! JUCE_LINUX)'),
+        ('getBoolValue ("closeToTray", true)', 'getBoolValue ("closeToTray", ! lang::isLinux)'),
         ('                                    L ("Kabel herunterladen", "Download cable"), appIcons::external,\n                                    [] { URL (downloadUrl).launchInDefaultBrowser(); });\n',
          '''                                    L ("Kabel herunterladen", "Download cable"),
                                    #if JUCE_LINUX
@@ -214,12 +217,12 @@ rewrite(A + 'Source/Main.cpp',
        #endif
 '''),
         ('exe.getSiblingFile (exe.getFileNameWithoutExtension() + ".old.exe").deleteFile();',
-         'exe.getSiblingFile (exe.getFileNameWithoutExtension() + (JUCE_LINUX ? ".old" : ".old.exe")).deleteFile();'),
+         'exe.getSiblingFile (exe.getFileNameWithoutExtension() + (lang::isLinux ? ".old" : ".old.exe")).deleteFile();'),
         ('        options.osxLibrarySubFolder', '''       #if JUCE_LINUX
         options.folderName = File::getSpecialLocation (File::userApplicationDataDirectory).getChildFile (options.folderName).getFullPathName();   // ~/.config
        #endif
         options.osxLibrarySubFolder'''),
-        ('getBoolValue ("closeToTray", true)', 'getBoolValue ("closeToTray", ! JUCE_LINUX)'))   # GNOME zeigt kein Symbol neben der Uhr
+        ('getBoolValue ("closeToTray", true)', 'getBoolValue ("closeToTray", ! lang::isLinux)'))   # GNOME zeigt kein Symbol neben der Uhr
 
 # ---------------------------------------------------------------------------------------------- Vocal Chain
 V = 'vocal-chain/'
@@ -269,23 +272,24 @@ rewrite(V + 'Source/AudioEngine.cpp',
 '''),
         ('    mainDevice.removeAudioCallback (this);\n    mainDevice.closeAudioDevice();\n}\n',
          '    mainDevice.removeAudioCallback (this);\n    mainDevice.closeAudioDevice();\n\n   #if JUCE_LINUX\n    pulse::removeCables();\n   #endif\n}\n'),
-        ('            if (n.startsWithIgnoreCase ("CABLE Input"))\n', '            if (n.startsWithIgnoreCase (JUCE_LINUX ? "Vocal Chain Cable" : "CABLE Input"))\n'),
+        ('            if (n.startsWithIgnoreCase ("CABLE Input"))\n', '            if (n.startsWithIgnoreCase (lang::isLinux ? "Vocal Chain Cable" : "CABLE Input"))\n'),
         ('        if (tryExclusive && ! exclusive)\n', '        if (tryExclusive && (! exclusive || exclusiveType.isEmpty()))\n'),
         ('    if (micOutName.isNotEmpty() && micOut.running.load() && ! micOutIsExclusive)\n',
-         '    // Linux: das eigene Kabel ist nie der Desktop-Ton, geteilt ist dort in Ordnung\n    if (! JUCE_LINUX && micOutName.isNotEmpty() && micOut.running.load() && ! micOutIsExclusive)\n'))
+         '    // Linux: das eigene Kabel ist nie der Desktop-Ton, geteilt ist dort in Ordnung\n    if (! lang::isLinux && micOutName.isNotEmpty() && micOut.running.load() && ! micOutIsExclusive)\n'))
 
 rewrite(V + 'Source/MainComponent.cpp',
-        ('    // Nur Rechtecke vergleichen (kein contains/hitTest', '''    if (JUCE_LINUX)
+        ('    // Nur Rechtecke vergleichen (kein contains/hitTest', '''    if (lang::isLinux)
         return WindowPart::none;   // Titelleiste kommt von der Desktop-Umgebung
 
     // Nur Rechtecke vergleichen (kein contains/hitTest'''),
-        ('    fh::paint::windowButtons (g, getLocalBounds()', '''    if (! JUCE_LINUX)
+        ('    fh::paint::windowButtons (g, getLocalBounds()', '''    if (! lang::isLinux)
         fh::paint::windowButtons (g, getLocalBounds()'''),
-        ('.withTrimmedRight (2 * AM::winBtnW + 20)', '.withTrimmedRight (JUCE_LINUX ? 14 : 2 * AM::winBtnW + 20)'))
+        ('.withTrimmedRight (2 * AM::winBtnW + 20)', '.withTrimmedRight (lang::isLinux ? 14 : 2 * AM::winBtnW + 20)'))
 
 rewrite(V + 'Source/FaderhausLink.cpp',
+        ('#include "FaderhausLink.h"\n', '#include "FaderhausLink.h"\n#include "Lang.h"\n'),
         ('        return File::getSpecialLocation (File::userApplicationDataDirectory).getChildFile ("PluginLauncher");\n',
-         '        return File::getSpecialLocation (File::userApplicationDataDirectory).getChildFile (JUCE_LINUX ? "Faderhaus" : "PluginLauncher");\n'),
+         '        return File::getSpecialLocation (File::userApplicationDataDirectory).getChildFile (lang::isLinux ? "Faderhaus" : "PluginLauncher");\n'),
         ('        const auto programs = File::getSpecialLocation (File::windowsLocalAppData).getChildFile ("Programs");\n        for (auto* path : { "Faderhaus/Faderhaus.exe", "Plugin Launcher/Plugin Launcher.exe" })\n',
          '''       #if JUCE_LINUX
         const auto programs = File::getSpecialLocation (File::userHomeDirectory).getChildFile (".local/opt");
@@ -297,7 +301,7 @@ rewrite(V + 'Source/FaderhausLink.cpp',
 '''))
 
 rewrite(V + 'Source/Main.cpp',
-        ('getBoolValue ("closeToTray", true)', 'getBoolValue ("closeToTray", ! JUCE_LINUX)'),
+        ('getBoolValue ("closeToTray", true)', 'getBoolValue ("closeToTray", ! lang::isLinux)'),
         ('        setUsingNativeTitleBar (false);\n        setTitleBarHeight (0);\n',
          '       #if JUCE_LINUX\n        setUsingNativeTitleBar (true);   // Rahmen und Knöpfe macht die Desktop-Umgebung\n       #else\n        setUsingNativeTitleBar (false);\n        setTitleBarHeight (0);\n       #endif\n'),
         ('        options.osxLibrarySubFolder', '''       #if JUCE_LINUX
@@ -309,7 +313,7 @@ VST2 = '''        for (auto* dir : { "C:\\\\Program Files\\\\VSTPlugins", "C:\\\
                            "C:\\\\Program Files\\\\Steinberg\\\\VSTPlugins", "C:\\\\Program Files\\\\Common Files\\\\Steinberg\\\\VST2" })
 '''
 rewrite(V + 'Source/SettingsComponent.cpp',
-        ('getBoolValue ("closeToTray", true)', 'getBoolValue ("closeToTray", ! JUCE_LINUX)'),
+        ('getBoolValue ("closeToTray", true)', 'getBoolValue ("closeToTray", ! lang::isLinux)'),
         (VST2, '       #if JUCE_LINUX\n        for (const auto& dir : linuxVst2Folders())\n       #else\n' + VST2 + '       #endif\n', 2),
         ('    /** Erste VST2-Suche:', '''   #if JUCE_LINUX
     StringArray linuxVst2Folders()
@@ -329,11 +333,11 @@ rewrite(V + 'Source/SettingsComponent.cpp',
     }
 
     /** Erste VST2-Suche:'''),
-        ('"*.vst3;*.dll"', 'JUCE_LINUX ? "*.vst3;*.so" : "*.vst3;*.dll"'),
+        ('"*.vst3;*.dll"', 'lang::isLinux ? "*.vst3;*.so" : "*.vst3;*.dll"'),
         ('containsIgnoreCase (".vst3\\\\")', 'containsIgnoreCase (".vst3" + File::getSeparatorString())'),
-        ('f.hasFileExtension ("dll")', 'f.hasFileExtension (JUCE_LINUX ? "so" : "dll")'),
+        ('f.hasFileExtension ("dll")', 'f.hasFileExtension (lang::isLinux ? "so" : "dll")'),
         ('props.getValue ("lastScanFolder", "C:\\\\Program Files\\\\Common Files\\\\VST3")', 'props.getValue ("lastScanFolder", defaultVst3Folder())'),
-        ('props.getValue ("lastScanFolder", "C:\\\\Program Files")', 'props.getValue ("lastScanFolder", JUCE_LINUX ? defaultVst3Folder() : String ("C:\\\\Program Files"))'),
+        ('props.getValue ("lastScanFolder", "C:\\\\Program Files")', 'props.getValue ("lastScanFolder", lang::isLinux ? defaultVst3Folder() : String ("C:\\\\Program Files"))'),
         ('        windowsSoundButton.onClick = [] { File ("C:\\\\Windows\\\\System32\\\\control.exe").startAsProcess ("mmsys.cpl"); };\n',
          '''       #if JUCE_LINUX
         windowsSoundButton.onClick = []
@@ -345,12 +349,12 @@ rewrite(V + 'Source/SettingsComponent.cpp',
         windowsSoundButton.onClick = [] { File ("C:\\\\Windows\\\\System32\\\\control.exe").startAsProcess ("mmsys.cpl"); };
        #endif
 '''),
-        ('                    const int extra = 12 + AM::switchH + (problem', '                    const int extra = (JUCE_LINUX ? 0 : 12 + AM::switchH) + (problem'),
+        ('                    const int extra = 12 + AM::switchH + (problem', '                    const int extra = (lang::isLinux ? 0 : 12 + AM::switchH) + (problem'),
         ('                        r.removeFromTop (12);\n                        exclusiveToggle.setButtonText',
          '                       #if ! JUCE_LINUX   // dort gibt es "exklusiv" nicht\n                        r.removeFromTop (12);\n                        exclusiveToggle.setButtonText'),
         ('fh::FhLookAndFeel::toggleWidth (exclusiveToggle))));\n', 'fh::FhLookAndFeel::toggleWidth (exclusiveToggle))));\n                       #endif\n'),
         ('        micInfo = AudioEngine::looksLikeVirtualCable (mic) && mic.containsIgnoreCase ("CABLE Input")\n',
-         '''        if (JUCE_LINUX && mic == "Vocal Chain Cable")
+         '''        if (lang::isLinux && mic == "Vocal Chain Cable")
         {
             micInfo = L ("In Discord, OBS usw. als Mikrofon „{0}“ wählen.", "In Discord, OBS etc. choose “{0}” as the microphone.").replace ("{0}", "Vocal Chain");
         }
@@ -360,9 +364,9 @@ rewrite(V + 'Source/SettingsComponent.cpp',
 
 rewrite(V + 'Source/UpdateChecker.cpp',
         ('        return exe.getSiblingFile (exe.getFileNameWithoutExtension() + ".old.exe");\n',
-         '        return exe.getSiblingFile (exe.getFileNameWithoutExtension() + (JUCE_LINUX ? ".old" : ".old.exe"));\n'),
-        ('            if (name.endsWithIgnoreCase (".exe"))\n', '            if (name.endsWithIgnoreCase (JUCE_LINUX ? "-Linux.zip" : ".exe"))\n'),
-        ('+ ".new.exe");', '+ (JUCE_LINUX ? ".new" : ".new.exe"));'),
+         '        return exe.getSiblingFile (exe.getFileNameWithoutExtension() + (lang::isLinux ? ".old" : ".old.exe"));\n'),
+        ('            if (name.endsWithIgnoreCase (".exe"))\n', '            if (name.endsWithIgnoreCase (lang::isLinux ? "-Linux.zip" : ".exe"))\n'),
+        ('+ ".new.exe");', '+ (lang::isLinux ? ".new" : ".new.exe"));'),
         ('''    if ((r.assetSize > 0 && target.getSize() != r.assetSize) || header[0] != 'M' || header[1] != 'Z')
 ''', '''   #if JUCE_LINUX
     // Die Release-Datei ist ein Zip: das Programm herausholen und an die Stelle des Zips legen

@@ -299,6 +299,8 @@ private:
     int flSortCountdown = 0;
 
     juce::ThreadPool pool { juce::ThreadPoolOptions().withThreadName ("Launcher").withNumberOfThreads (1) };
+    // Bilder aus dem Netz: eigene Warteschlange, damit Installieren und Updates beim ersten Start nicht auf sie warten
+    juce::ThreadPool imagePool { juce::ThreadPoolOptions().withThreadName ("Images").withNumberOfThreads (4) };
     juce::ThreadPool previewPool { juce::ThreadPoolOptions().withThreadName ("Previews").withNumberOfThreads (3) };
     std::shared_ptr<std::atomic<bool>> shuttingDown = std::make_shared<std::atomic<bool>> (false);
 

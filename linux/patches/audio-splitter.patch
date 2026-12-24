@@ -122,21 +122,24 @@ index b0002d8..ed3a743 100644
      {
          if (sharedOverride != File())
 diff --git a/Source/Lang.h b/Source/Lang.h
-index 4f0ac6c..90395a3 100644
+index 4f0ac6c..00a5f3f 100644
 --- a/Source/Lang.h
 +++ b/Source/Lang.h
-@@ -32,6 +32,10 @@ namespace lang
+@@ -32,6 +32,13 @@ namespace lang
  
      /** Gerade wirksame Sprache. */
      bool isGerman();
-+   #if JUCE_LINUX
++   #if ! JUCE_LINUX
++    constexpr bool isLinux = false;
++   #else
++    constexpr bool isLinux = true;
 +    /** Text, der unter Linux anders lautet (LinuxTexts.inc), in der wirksamen Sprache; sonst nullptr. */
 +    const char* linuxText (const char* german);
 +   #endif
      inline bool isEnglish() { return ! isGerman(); }
      inline juce::String code() { return isGerman() ? "de" : "en"; }
  
-@@ -56,5 +60,9 @@ namespace lang
+@@ -56,5 +63,9 @@ namespace lang
  /** Text in beiden Sprachen (Quelltext ist UTF-8). */
  inline juce::String L (const char* german, const char* english)
  {
@@ -205,7 +208,7 @@ index 0000000..b2b9fb5
 +{ "Release {0} enthält keine .exe-Datei.", "Release {0} enthält keine Linux-Datei.", "Release {0} contains no Linux file." },
 +{ "keine Plugins gefunden (.vst3 oder .dll)", "keine Plugins gefunden (.vst3 oder .so)", "no plugins found (.vst3 or .so)" },
 diff --git a/Source/Main.cpp b/Source/Main.cpp
-index ad2dc59..eb8d54c 100644
+index ad2dc59..3ff5660 100644
 --- a/Source/Main.cpp
 +++ b/Source/Main.cpp
 @@ -13,8 +13,12 @@ public:
@@ -226,7 +229,7 @@ index ad2dc59..eb8d54c 100644
          // nach einem Update durch die Faderhaus-App bleibt die alte .exe liegen
          const auto exe = File::getSpecialLocation (File::currentExecutableFile);
 -        exe.getSiblingFile (exe.getFileNameWithoutExtension() + ".old.exe").deleteFile();
-+        exe.getSiblingFile (exe.getFileNameWithoutExtension() + (JUCE_LINUX ? ".old" : ".old.exe")).deleteFile();
++        exe.getSiblingFile (exe.getFileNameWithoutExtension() + (lang::isLinux ? ".old" : ".old.exe")).deleteFile();
  
          const auto args = getCommandLineParameterArray();
  
@@ -245,12 +248,12 @@ index ad2dc59..eb8d54c 100644
          auto& props = *appProperties.getUserSettings();
  
 -        if (tray == nullptr || ! props.getBoolValue ("closeToTray", true))
-+        if (tray == nullptr || ! props.getBoolValue ("closeToTray", ! JUCE_LINUX))
++        if (tray == nullptr || ! props.getBoolValue ("closeToTray", ! lang::isLinux))
          {
              systemRequestedQuit();
              return;
 diff --git a/Source/MainComponent.cpp b/Source/MainComponent.cpp
-index cb3ecf7..0e6e9ed 100644
+index cb3ecf7..2ecf6a7 100644
 --- a/Source/MainComponent.cpp
 +++ b/Source/MainComponent.cpp
 @@ -625,6 +625,10 @@ MainComponent::MainComponent (SplitterEngine& e, PropertiesFile& p)
@@ -269,7 +272,7 @@ index cb3ecf7..0e6e9ed 100644
      };
  
 -    backgroundToggle.setToggleState (props.getBoolValue ("closeToTray", true), dontSendNotification);
-+    backgroundToggle.setToggleState (props.getBoolValue ("closeToTray", ! JUCE_LINUX), dontSendNotification);
++    backgroundToggle.setToggleState (props.getBoolValue ("closeToTray", ! lang::isLinux), dontSendNotification);
      backgroundToggle.onClick = [this] { props.setValue ("closeToTray", backgroundToggle.getToggleState()); };
  
      // Darstellung: wie Windows / hell / dunkel (Segment)

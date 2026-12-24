@@ -23,14 +23,18 @@ Ohne Linux-Datei im Release zeigt die App „Noch nicht für Linux“.
 
 ## Alle Produkte bauen
 
-`fetch-products.sh` holt die Release-Tags, `patches/<id>.patch` (im Repo des Produkts) und `patches/juce-9.0.5.patch` (in JUCE)
-anwenden, dann `build-products.sh`, `check-products.sh` (lädt jedes VST3 im Test-Host `plugin-check`) und `package-products.py`.
+`fetch-products.sh` holt die Release-Tags. Die Linux-Anpassungen sind seit dem 23.12.2026 auf `main` der Produkt-Repos (Commit
+„Linux build“), ältere Tags haben sie noch nicht: dort `main` nehmen. `patches/juce-9.0.5.patch` in JUCE anwenden, dann `build-products.sh`, `check-products.sh` (lädt jedes VST3 im Test-Host `plugin-check`) und `package-products.py`.
 FH Viewer braucht `EXTRA="-DFHVIS_ENGINE_PATH=<pb-visuals>/Engine"`, FH Master `FH_MODULES_DIR=<Ordner mit "PB EQ 2" usw.>`.
 Container immer mit `--memory` begrenzen.
 
 ## Vocal Chain und Audio Splitter
 
-`apps/apply.py <src>` passt beide an, `patches/vocal-chain.patch` und `patches/audio-splitter.patch` sind das Ergebnis davon
-(Änderungen immer in `apps/` machen und die Patches neu erzeugen). `apps/PulseAudioDevices.*` ist die Audio-Anbindung für
-PulseAudio und PipeWire. Statt VB-CABLE legen die Apps ihren virtuellen Ausgang (Vocal Chain auch ein Mikrofon) selbst an.
-Tontest ohne Soundkarte: `apps/audio-test.sh <out> <Bilder>` in Xvfb, mit `PIPEWIRE=1` in `dbus-run-session` auf PipeWire.
+`Source/PulseAudioDevices.*` (in beiden Repos gleich) ist die Audio-Anbindung für PulseAudio und PipeWire. Statt VB-CABLE legen
+die Apps ihren virtuellen Ausgang (Vocal Chain auch ein Mikrofon) selbst an. Texte, die unter Linux anders lauten:
+`Source/LinuxTexts.inc`.
+
+## Neue Version der App
+
+`VERSION` hochzählen, Pakete bauen (`package.sh`), beide Dateien nach `dist/v<Version>/` legen, dann `release.ps1 -Publish`
+aus einer normalen PowerShell (nicht aus Git Bash: dort ist ein anderes `tar` im Pfad und Umlaute gehen kaputt).

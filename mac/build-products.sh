@@ -38,18 +38,27 @@ get_juce() {   # <Commit oder Tag> -> Ordner; je Stand nur einmal, für macOS an
     echo "$j"
 }
 
+linux_patch() {   # <id> <Ordner>: Linux-Anpassung anwenden, außer der Release enthält sie schon
+    local p="$app/linux/patches/$1.patch"
+    [ ! -f "$p" ] || git -C "$2" apply --reverse --check "$p" 2>/dev/null || git -C "$2" apply --whitespace=nowarn "$p"
+}
+
 neighbour() {   # <id> <Ordner>: angepasster Quellcode eines anderen Produkts
     [ -f "$2/.ok" ] && return
     local repo tag; IFS=$'\t' read -r _ _ repo tag _ < <(grep "^$1	" "$list")
     rm -rf "$2"; mkdir -p "$(dirname "$2")"
     { git clone -q -c advice.detachedHead=false --depth 1 --branch "$tag" "https://github.com/$repo.git" "$2" \
-        && { [ ! -f "$app/linux/patches/$1.patch" ] || git -C "$2" apply --whitespace=nowarn "$app/linux/patches/$1.patch"; } \
+        && linux_patch "$1" "$2" \
         && python3 "$here/adapt.py" "$2" && touch "$2/.ok"; } >> "$l.get" 2>&1 || echo "Nachbar $1 fehlt" | tee -a "$l.get"
 }
 
 failed=0
 for id in "$@"; do
     t=$SECONDS; r=ok; note=
+    if [ "$SECONDS" -gt "${MAX_SECONDS:-999999}" ]; then
+        printf '%s	zeit	0	nicht mehr begonnen
+' "$id" | tee -a "$work/log/status.tsv"; failed=1; continue
+    fi
     IFS=$'\t' read -r _ name repo tag parts < <(grep "^$id	" "$list")
     s="$work/src/produkt"; b="$work/build/produkt"; l="$work/log/$id"
     echo "::group::$name $tag"
@@ -73,8 +82,7 @@ for id in "$@"; do
             [ -n "$v" ] && { j=$(get_juce "$v") || r=juce; extra+=("-DFETCHCONTENT_SOURCE_DIR_JUCE=$j"); }
         fi
         if [ $r = ok ]; then
-            patch="$app/linux/patches/$id.patch"
-            { [ ! -f "$patch" ] || git -C "$s" apply --whitespace=nowarn "$patch"; } && python3 "$here/adapt.py" "$s" || r=patch
+            linux_patch "$id" "$s" && python3 "$here/adapt.py" "$s" || r=patch
         fi
     } > "$l.get" 2>&1
     [ $r = ok ] || note=$(tail -2 "$l.get" | tr '\n\t' '  ')

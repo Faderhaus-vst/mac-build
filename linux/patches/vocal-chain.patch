@@ -64,7 +64,7 @@ index 4e3fc8b..cadb943 100644
  juce_add_console_app(VocalChainI18nTest PRODUCT_NAME "VocalChainI18nTest")
  target_sources(VocalChainI18nTest PRIVATE Tests/I18nTest.cpp Source/Lang.cpp)
 diff --git a/Source/AudioEngine.cpp b/Source/AudioEngine.cpp
-index b2f999c..6735205 100644
+index b2f999c..f385e54 100644
 --- a/Source/AudioEngine.cpp
 +++ b/Source/AudioEngine.cpp
 @@ -1,5 +1,6 @@
@@ -108,7 +108,7 @@ index b2f999c..6735205 100644
          micName = {};
          for (auto& n : getPlaybackDeviceNames())
 -            if (n.startsWithIgnoreCase ("CABLE Input"))
-+            if (n.startsWithIgnoreCase (JUCE_LINUX ? "Vocal Chain Cable" : "CABLE Input"))
++            if (n.startsWithIgnoreCase (lang::isLinux ? "Vocal Chain Cable" : "CABLE Input"))
                  micName = n;
      }
  
@@ -138,7 +138,7 @@ index b2f999c..6735205 100644
  
 -    if (micOutName.isNotEmpty() && micOut.running.load() && ! micOutIsExclusive)
 +    // Linux: das eigene Kabel ist nie der Desktop-Ton, geteilt ist dort in Ordnung
-+    if (! JUCE_LINUX && micOutName.isNotEmpty() && micOut.running.load() && ! micOutIsExclusive)
++    if (! lang::isLinux && micOutName.isNotEmpty() && micOut.running.load() && ! micOutIsExclusive)
          return L ("Der Ausgang für andere Programme läuft geteilt – Stream-Programme können deine Stimme doppelt aufnehmen.",
                    "The output for other programs runs shared – streaming apps may record your voice twice.");
  
@@ -197,19 +197,25 @@ index 4c27056..65677b7 100644
  //==============================================================================
  /** Symbol im Infobereich (neben der Uhr): Klick = Fenster öffnen, Rechtsklick = Menü. */
 diff --git a/Source/FaderhausLink.cpp b/Source/FaderhausLink.cpp
-index 84dc7ca..a6b7bb1 100644
+index 84dc7ca..573707a 100644
 --- a/Source/FaderhausLink.cpp
 +++ b/Source/FaderhausLink.cpp
-@@ -20,7 +20,7 @@ namespace Faderhaus
+@@ -1,4 +1,5 @@
+ #include "FaderhausLink.h"
++#include "Lang.h"
+ 
+ using namespace juce;
+ 
+@@ -20,7 +21,7 @@ namespace Faderhaus
  
      File dataFolder()
      {
 -        return File::getSpecialLocation (File::userApplicationDataDirectory).getChildFile ("PluginLauncher");
-+        return File::getSpecialLocation (File::userApplicationDataDirectory).getChildFile (JUCE_LINUX ? "Faderhaus" : "PluginLauncher");
++        return File::getSpecialLocation (File::userApplicationDataDirectory).getChildFile (lang::isLinux ? "Faderhaus" : "PluginLauncher");
      }
  
      File exe()
-@@ -29,8 +29,13 @@ namespace Faderhaus
+@@ -29,8 +30,13 @@ namespace Faderhaus
          if (const File stored (settingsValue ("exePath")); stored.existsAsFile())
              return stored;
  
@@ -263,21 +269,24 @@ index a9404d5..4d07ca5 100644
      {
          if (sharedOverride != File())
 diff --git a/Source/Lang.h b/Source/Lang.h
-index a429fb8..4285262 100644
+index a429fb8..2fa03d0 100644
 --- a/Source/Lang.h
 +++ b/Source/Lang.h
-@@ -32,6 +32,10 @@ namespace lang
+@@ -32,6 +32,13 @@ namespace lang
  
      /** Gerade wirksame Sprache. */
      bool isGerman();
-+   #if JUCE_LINUX
++   #if ! JUCE_LINUX
++    constexpr bool isLinux = false;
++   #else
++    constexpr bool isLinux = true;
 +    /** Text, der unter Linux anders lautet (LinuxTexts.inc), in der wirksamen Sprache; sonst nullptr. */
 +    const char* linuxText (const char* german);
 +   #endif
      inline bool isEnglish() { return ! isGerman(); }
      inline juce::String code() { return isGerman() ? "de" : "en"; }
  
-@@ -62,5 +66,9 @@ namespace lang
+@@ -62,5 +69,9 @@ namespace lang
  /** Text in beiden Sprachen (Quelltext ist UTF-8). */
  inline juce::String L (const char* german, const char* english)
  {
@@ -346,7 +355,7 @@ index 0000000..b2b9fb5
 +{ "Release {0} enthält keine .exe-Datei.", "Release {0} enthält keine Linux-Datei.", "Release {0} contains no Linux file." },
 +{ "keine Plugins gefunden (.vst3 oder .dll)", "keine Plugins gefunden (.vst3 oder .so)", "no plugins found (.vst3 or .so)" },
 diff --git a/Source/Main.cpp b/Source/Main.cpp
-index 4559ef2..45b332e 100644
+index 4559ef2..0cde106 100644
 --- a/Source/Main.cpp
 +++ b/Source/Main.cpp
 @@ -12,8 +12,12 @@ public:
@@ -377,19 +386,19 @@ index 4559ef2..45b332e 100644
          auto& props = *appProperties.getUserSettings();
  
 -        if (tray == nullptr || ! props.getBoolValue ("closeToTray", true))
-+        if (tray == nullptr || ! props.getBoolValue ("closeToTray", ! JUCE_LINUX))
++        if (tray == nullptr || ! props.getBoolValue ("closeToTray", ! lang::isLinux))
          {
              systemRequestedQuit();
              return;
 diff --git a/Source/MainComponent.cpp b/Source/MainComponent.cpp
-index 9b652f0..875450f 100644
+index 9b652f0..e26a77a 100644
 --- a/Source/MainComponent.cpp
 +++ b/Source/MainComponent.cpp
 @@ -1801,6 +1801,9 @@ void MainComponent::applyAlwaysOnTop (bool shouldBeOnTop)
  //==============================================================================
  MainComponent::WindowPart MainComponent::windowPartAt (Point<int> p) const
  {
-+    if (JUCE_LINUX)
++    if (lang::isLinux)
 +        return WindowPart::none;   // Titelleiste kommt von der Desktop-Umgebung
 +
      // Nur Rechtecke vergleichen (kein contains/hitTest: das fragt Windows und käme hierher zurück)
@@ -400,7 +409,7 @@ index 9b652f0..875450f 100644
  {
      // Fensterknöpfe (eigene Titelleiste) - auch über den Einstellungen
 -    fh::paint::windowButtons (g, getLocalBounds(), hoveredWindowButton, windowButtonDown);
-+    if (! JUCE_LINUX)
++    if (! lang::isLinux)
 +        fh::paint::windowButtons (g, getLocalBounds(), hoveredWindowButton, windowButtonDown);
  }
  
@@ -410,7 +419,7 @@ index 9b652f0..875450f 100644
      // Titelleiste 52: App-Icon 28 · Preset-Auswahl (füllt) · Speichern · Einstellungen · Fensterknöpfe
      {
 -        auto head = r.removeFromTop (AM::titleH).withTrimmedLeft (50).withTrimmedRight (2 * AM::winBtnW + 20).withTrimmedTop (10).withTrimmedBottom (10);
-+        auto head = r.removeFromTop (AM::titleH).withTrimmedLeft (50).withTrimmedRight (JUCE_LINUX ? 14 : 2 * AM::winBtnW + 20).withTrimmedTop (10).withTrimmedBottom (10);
++        auto head = r.removeFromTop (AM::titleH).withTrimmedLeft (50).withTrimmedRight (lang::isLinux ? 14 : 2 * AM::winBtnW + 20).withTrimmedTop (10).withTrimmedBottom (10);
          settingsButton.setBounds (head.removeFromRight (M::iconBtn).withSizeKeepingCentre (M::iconBtn, M::iconBtn));
          head.removeFromRight (8);
          saveButton.setBounds (head.removeFromRight (M::iconBtn).withSizeKeepingCentre (M::iconBtn, M::iconBtn));
@@ -1309,7 +1318,7 @@ index 0000000..626959e
 +    void removeCables();
 +}
 diff --git a/Source/SettingsComponent.cpp b/Source/SettingsComponent.cpp
-index 108077c..8fc1617 100644
+index 108077c..e4229bf 100644
 --- a/Source/SettingsComponent.cpp
 +++ b/Source/SettingsComponent.cpp
 @@ -19,6 +19,23 @@ namespace
@@ -1354,14 +1363,14 @@ index 108077c..8fc1617 100644
                  continue;
  
 -            for (const auto& entry : RangedDirectoryIterator (folder, true, "*.vst3;*.dll", File::findFilesAndDirectories))
-+            for (const auto& entry : RangedDirectoryIterator (folder, true, JUCE_LINUX ? "*.vst3;*.so" : "*.vst3;*.dll", File::findFilesAndDirectories))
++            for (const auto& entry : RangedDirectoryIterator (folder, true, lang::isLinux ? "*.vst3;*.so" : "*.vst3;*.dll", File::findFilesAndDirectories))
              {
                  const auto f = entry.getFile();
 -                if (f.getFullPathName().containsIgnoreCase (".vst3\\"))
 +                if (f.getFullPathName().containsIgnoreCase (".vst3" + File::getSeparatorString()))
                      continue;
 -                if (f.hasFileExtension ("dll") && f.isDirectory())
-+                if (f.hasFileExtension (JUCE_LINUX ? "so" : "dll") && f.isDirectory())
++                if (f.hasFileExtension (lang::isLinux ? "so" : "dll") && f.isDirectory())
                      continue;
                  result.addIfNotAlreadyThere (f);
              }
@@ -1386,7 +1395,7 @@ index 108077c..8fc1617 100644
          };
  
 -        closeToTray.setToggleState (props.getBoolValue ("closeToTray", true), dontSendNotification);
-+        closeToTray.setToggleState (props.getBoolValue ("closeToTray", ! JUCE_LINUX), dontSendNotification);
++        closeToTray.setToggleState (props.getBoolValue ("closeToTray", ! lang::isLinux), dontSendNotification);
          closeToTray.onClick = [this] { if (! isDemo()) props.setValue ("closeToTray", closeToTray.getToggleState()); };
  
          for (auto* b : { &onTop, &autostart, &closeToTray })
@@ -1408,7 +1417,7 @@ index 108077c..8fc1617 100644
                      const auto problem = micProblem;
                      const auto info = micInfo;
 -                    const int extra = 12 + AM::switchH + (problem.isNotEmpty() ? 10 + textHeight (problem, AM::small) : 0)
-+                    const int extra = (JUCE_LINUX ? 0 : 12 + AM::switchH) + (problem.isNotEmpty() ? 10 + textHeight (problem, AM::small) : 0)
++                    const int extra = (lang::isLinux ? 0 : 12 + AM::switchH) + (problem.isNotEmpty() ? 10 + textHeight (problem, AM::small) : 0)
                                      + (info.isNotEmpty() ? 10 + textHeight (info, AM::small) : 0);
                      row (L ("Für andere Programme", "For other programs"),
                           L ("Der Ausgang, den Discord, OBS usw. als Mikrofon nutzen.", "The output that Discord, OBS etc. use as the microphone."),
@@ -1428,7 +1437,7 @@ index 108077c..8fc1617 100644
              micProblem = L ("Der Ausgang lässt sich gerade nicht öffnen.", "The output cannot be opened right now.");
  
          const auto mic = engine.getMicOutputName();
-+        if (JUCE_LINUX && mic == "Vocal Chain Cable")
++        if (lang::isLinux && mic == "Vocal Chain Cable")
 +        {
 +            micInfo = L ("In Discord, OBS usw. als Mikrofon „{0}“ wählen.", "In Discord, OBS etc. choose “{0}” as the microphone.").replace ("{0}", "Vocal Chain");
 +        }
@@ -1450,12 +1459,12 @@ index 108077c..8fc1617 100644
              return;
          chooser = std::make_unique<FileChooser> (L ("Ordner mit Plugins wählen (VST3 und VST2)", "Choose a folder with plugins (VST3 and VST2)"),
 -                                                 File (props.getValue ("lastScanFolder", "C:\\Program Files")));
-+                                                 File (props.getValue ("lastScanFolder", JUCE_LINUX ? defaultVst3Folder() : String ("C:\\Program Files"))));
++                                                 File (props.getValue ("lastScanFolder", lang::isLinux ? defaultVst3Folder() : String ("C:\\Program Files"))));
          chooser->launchAsync (FileBrowserComponent::openMode | FileBrowserComponent::canSelectDirectories,
                                [sp = SafePointer<Content> (this)] (const FileChooser& fc)
                                {
 diff --git a/Source/UpdateChecker.cpp b/Source/UpdateChecker.cpp
-index fe6ab65..76a709e 100644
+index fe6ab65..76a111a 100644
 --- a/Source/UpdateChecker.cpp
 +++ b/Source/UpdateChecker.cpp
 @@ -29,7 +29,7 @@ namespace
@@ -1463,7 +1472,7 @@ index fe6ab65..76a709e 100644
      {
          const auto exe = getCurrentExe();
 -        return exe.getSiblingFile (exe.getFileNameWithoutExtension() + ".old.exe");
-+        return exe.getSiblingFile (exe.getFileNameWithoutExtension() + (JUCE_LINUX ? ".old" : ".old.exe"));
++        return exe.getSiblingFile (exe.getFileNameWithoutExtension() + (lang::isLinux ? ".old" : ".old.exe"));
      }
  }
  
@@ -1472,7 +1481,7 @@ index fe6ab65..76a709e 100644
              const auto name = asset["name"].toString();
  
 -            if (name.endsWithIgnoreCase (".exe"))
-+            if (name.endsWithIgnoreCase (JUCE_LINUX ? "-Linux.zip" : ".exe"))
++            if (name.endsWithIgnoreCase (lang::isLinux ? "-Linux.zip" : ".exe"))
              {
                  r.assetName = name;
                  r.assetApiUrl = asset["url"].toString();
@@ -1481,7 +1490,7 @@ index fe6ab65..76a709e 100644
      }
  
 -    const auto target = exe.getSiblingFile (exe.getFileNameWithoutExtension() + ".new.exe");
-+    const auto target = exe.getSiblingFile (exe.getFileNameWithoutExtension() + (JUCE_LINUX ? ".new" : ".new.exe"));
++    const auto target = exe.getSiblingFile (exe.getFileNameWithoutExtension() + (lang::isLinux ? ".new" : ".new.exe"));
      target.deleteFile();
  
      // 1. Anfrage an die GitHub-API -> antwortet mit einer Weiterleitung auf den eigentlichen Download.
