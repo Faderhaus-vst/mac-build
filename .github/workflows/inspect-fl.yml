@@ -12,6 +12,10 @@ jobs:
           ls -l fl.dmg; codesign -dv --verbose=2 fl.dmg 2>&1 || true; spctl -a -vv -t open --context context:primary-signature fl.dmg 2>&1 || true
           yes | hdiutil attach fl.dmg -nobrowse -readonly -mountpoint "$PWD/m" > attach.txt || cat attach.txt
           ls -la m
-          for p in m/*.pkg; do [ -e "$p" ] || continue; echo "== $p"; pkgutil --check-signature "$p"; pkgutil --expand "$p" x; cat x/Distribution | head -60; find x -name PackageInfo | while read -r i; do echo "-- $i"; head -c 900 "$i"; echo; done; for b in $(find x -name Bom); do lsbom -s "$b" | grep -E "^\./[^/]*(/[^/]*){0,2}$" | head -15; done; done
+          pkgutil --expand "m/Install FL Studio.pkg" x
+          grep -o '<bundle path="./Applications/[^>]*>' x/FL_Studio.pkg/PackageInfo | head -5
+          mkdir p; tar -xf x/FL_Studio.pkg/Payload -C p --include './Applications/*.app/Contents/Info.plist' || true
+          find p -maxdepth 5 -name Info.plist | while read -r a; do echo "== $a"; plutil -p "$a" | grep -E "CFBundle(ShortVersionString|Version|Identifier|Executable|Name|GetInfo)|Version"; done
+          codesign --verify -R='anchor apple generic and certificate leaf[subject.OU] = "N68WEP5ZZZ"' fl.dmg && echo "Regel passt"
           find m -maxdepth 3 -name "*.app" | while read -r a; do echo "== $a"; plutil -p "$a/Contents/Info.plist" | grep -E "CFBundle(ShortVersionString|Version|Identifier|Executable|Name)"; codesign -dv --verbose=2 "$a" 2>&1 | grep -E "Authority|TeamId|Identifier"; done
           hdiutil detach m || true
