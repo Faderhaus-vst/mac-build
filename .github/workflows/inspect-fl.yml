@@ -1,0 +1,17 @@
+# Von Hand: sieht sich den offiziellen FL-Studio-Installer für macOS an (Aufbau, Version, Signatur). Installiert nichts, speichert nichts.
+name: Inspect FL Studio installer
+on: workflow_dispatch
+permissions: { contents: read }
+jobs:
+  look:
+    runs-on: macos-15-intel
+    timeout-minutes: 30
+    steps:
+      - run: |
+          curl -sSfL -o fl.dmg -w '%{url_effective}\n' https://support.image-line.com/redirect/flstudio_mac_installer
+          ls -l fl.dmg; codesign -dv --verbose=2 fl.dmg 2>&1 || true; spctl -a -vv -t open --context context:primary-signature fl.dmg 2>&1 || true
+          yes | hdiutil attach fl.dmg -nobrowse -readonly -mountpoint "$PWD/m" > attach.txt || cat attach.txt
+          ls -la m
+          for p in m/*.pkg; do [ -e "$p" ] || continue; echo "== $p"; pkgutil --check-signature "$p"; pkgutil --expand "$p" x; cat x/Distribution | head -60; find x -name PackageInfo | while read -r i; do echo "-- $i"; head -c 900 "$i"; echo; done; for b in $(find x -name Bom); do lsbom -s "$b" | grep -E "^\./[^/]*(/[^/]*){0,2}$" | head -15; done; done
+          find m -maxdepth 3 -name "*.app" | while read -r a; do echo "== $a"; plutil -p "$a/Contents/Info.plist" | grep -E "CFBundle(ShortVersionString|Version|Identifier|Executable|Name)"; codesign -dv --verbose=2 "$a" 2>&1 | grep -E "Authority|TeamId|Identifier"; done
+          hdiutil detach m || true
