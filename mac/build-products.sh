@@ -85,7 +85,7 @@ for id in "$@"; do
             [ -n "$v" ] && { j=$(get_juce "$v") || r=juce; extra+=("-DFETCHCONTENT_SOURCE_DIR_JUCE=$j"); }
         fi
         if [ $r = ok ]; then
-            linux_patch "$id" "$s" && python3 "$here/adapt.py" "$s" || r=patch
+            linux_patch "$id" "$s" && { [ ! -f "$here/patches/$id.patch" ] || git -C "$s" apply --whitespace=nowarn "$here/patches/$id.patch"; } && python3 "$here/adapt.py" "$s" || r=patch
         fi
     } > "$l.get" 2>&1
     [ $r = ok ] || note=$(tail -2 "$l.get" | tr '\n\t' '  ')

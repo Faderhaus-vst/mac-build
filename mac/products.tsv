@@ -1,3 +1,4 @@
+fl-updater	FH FL Updater	Faderhaus-vst/fl-updater	v1.0.0	{"app": {"asset": "FHFLUpdater.exe", "folder": "FH FL Updater", "exe": "FH FL Updater.exe"}}
 vocal-denoise	FH Vocal Denoise	Faderhaus-vst/fh-vocal-denoise	v1.2.1	{"vst3": {"asset": "FHVocalDenoise.vst3.zip", "bundle": "FH Vocal Denoise.vst3", "oldBundles": ["Vocal Denoise.vst3", "PB Vocal Denoise.vst3"]}}
 vocal-limiter	FH Vocal Limiter	Faderhaus-vst/fh-vocal-limiter	v1.2.1	{"vst3": {"asset": "FHVocalLimiter.vst3.zip", "bundle": "FH Vocal Limiter.vst3", "oldBundles": ["Vocal Limiter.vst3", "PB Vocal Limiter.vst3"]}}
 microwave	FH Microwave	Faderhaus-vst/fh-microwave	v1.3.0	{"standalone": {"asset": "FHMicrowave-Standalone.zip", "folder": "FH Microwave", "exe": "FH Microwave.exe"}, "vst3": {"asset": "FHMicrowave.vst3.zip", "bundle": "FH Microwave.vst3", "oldBundles": ["Microwave.vst3"]}}

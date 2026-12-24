@@ -1,0 +1,1063 @@
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index 8902433..615ecf4 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -10,11 +10,20 @@ set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${CMAKE_CURRENT_
+ project(FlUpdater VERSION ${APP_VERSION})
+ 
+ add_subdirectory(libs/JUCE)
++
++# macOS: cmake -G Ninja -DCMAKE_OSX_ARCHITECTURES="arm64;x86_64" -DCMAKE_OSX_DEPLOYMENT_TARGET=11.0
++if(APPLE)
++    enable_language(OBJCXX)
++    set(FLU_PLATFORM Source/PlatformMac.mm Source/FlUpdateMac.cpp Source/AppInstallMac.cpp)
++else()
++    set(FLU_PLATFORM Source/Platform.cpp Source/AppInstall.cpp)
++endif()
+ include(design/DesignSystem.cmake)
+ 
+ juce_add_gui_app(FlUpdater
+     PRODUCT_NAME "FH FL Updater"
+     COMPANY_NAME "Faderhaus"
++    BUNDLE_ID "com.faderhaus.flupdater"
+     ICON_BIG "${CMAKE_CURRENT_SOURCE_DIR}/Resources/fl-updater-icon.svg"
+     ICON_SMALL "${CMAKE_CURRENT_SOURCE_DIR}/Resources/fl-updater-icon.svg"
+     NEEDS_WEB_BROWSER FALSE
+@@ -35,12 +44,11 @@ target_sources(FlUpdater
+         Source/MainComponent.cpp
+         Source/UpdatePage.cpp
+         Source/FlUpdate.cpp
+-        Source/AppInstall.cpp
++        ${FLU_PLATFORM}
+         Source/SampleLibrary.cpp
+         Source/SampleArt.cpp
+         Source/SamplesPage.cpp
+         Source/Lang.cpp
+-        Source/Platform.cpp
+         Source/ui/PbPaint.cpp
+         Source/ui/Motion.cpp
+         Source/ui/FhLookAndFeel.cpp)
+diff --git a/Source/AppInstallMac.cpp b/Source/AppInstallMac.cpp
+new file mode 100644
+index 0000000..eac27d4
+--- /dev/null
++++ b/Source/AppInstallMac.cpp
+@@ -0,0 +1,98 @@
++// Selbst-Installation unter macOS: "FH FL Updater.app" in ~/Applications (dorthin installiert auch Faderhaus),
++// oder in /Applications, wenn sie dort schon liegt. Windows: AppInstall.cpp.
++
++#include "AppInstall.h"
++#include "FlUpdate.h"
++#include "Platform.h"
++#include "Lang.h"
++
++using namespace juce;
++
++namespace AppInstall
++{
++    namespace { const String bundleName = String (appName) + ".app"; }
++
++    Paths Paths::real()
++    {
++        Paths p;
++        const File shared ("/Applications");
++        p.programs = shared.getChildFile (bundleName).isDirectory() ? shared : Platform::programsRoot();
++        return p;
++    }
++
++    Paths Paths::forTesting (const File& root)
++    {
++        Paths p;
++        p.programs = root.getChildFile ("Programs");
++        p.registry = false;
++        return p;
++    }
++
++    File installedExe (const Paths& p) { return p.programs.getChildFile (bundleName).getChildFile ("Contents/MacOS").getChildFile (appName); }
++
++    bool isInstalledCopy (const File& exe, const Paths& p) { return exe == installedExe (p); }
++
++    String install (const File& exe, bool, const String&, const Paths& p)
++    {
++        const auto target = installedExe (p);
++        if (exe != target)
++        {
++            const auto app = Platform::bundleOf (target), old = app.getSiblingFile (bundleName + ".old");
++            old.deleteRecursively();
++            if (app.exists() && ! app.moveFileTo (old))
++                return L ("Die installierte Fassung ist gesperrt.", "The installed version is locked.");
++            if (! Platform::copyBundle (Platform::bundleOf (exe), app))
++            {
++                app.deleteRecursively();
++                if (old.exists())
++                    old.moveFileTo (app);
++                return L ("Kopieren fehlgeschlagen nach ", "Copy failed to ") + app.getFullPathName();
++            }
++            old.deleteRecursively();
++        }
++        if (p.registry)
++            Autostart::refresh (target);
++        return {};
++    }
++
++    void uninstall (const Paths& p)
++    {
++        const auto app = Platform::bundleOf (installedExe (p));   // immer genau diese App, nie ein anderer Pfad
++        if (p.registry)
++        {
++            Autostart::setEnabled (false, installedExe (p));
++            Platform::deleteFolderAfterExit (app);
++        }
++        else
++        {
++            app.deleteRecursively();
++        }
++    }
++
++    bool startAfterExit (const File& exe, const String& args) { return Platform::startAfterExit (exe, args); }
++
++    bool runSelfTest (const File& exe, const String& version, const File& dir)
++    {
++        StringArray log;
++        bool allOk = true;
++        const auto check = [&] (bool ok, const String& what) { log.add ((ok ? "OK    " : "FEHLER ") + what); allOk = allOk && ok; };
++
++        const auto root = dir.getChildFile ("installtest");
++        root.deleteRecursively();
++        root.createDirectory();
++        const auto p = Paths::forTesting (root);
++        check (! isInstalledCopy (exe, p), "Download-Kopie ist nicht die installierte");
++        const auto error = install (exe, false, version, p);
++        check (error.isEmpty() && installedExe (p).existsAsFile(), "installieren " + error);
++        check (Platform::getFileVersion (installedExe (p)) == version, "Version " + Platform::getFileVersion (installedExe (p)));
++        check (isInstalledCopy (installedExe (p), p), "installierte Kopie erkannt");
++        check (install (exe, false, version, p).isEmpty(), "erneut installieren (ersetzen)");
++        uninstall (p);
++        check (! Platform::bundleOf (installedExe (p)).exists(), "App entfernt");
++        root.deleteRecursively();
++
++        log.add (allOk ? "ALLES OK" : "FEHLER");
++        dir.getChildFile ("installtest.txt").replaceWithText (log.joinIntoString ("\n"));
++        return allOk;
++    }
++}
+diff --git a/Source/FlUpdate.cpp b/Source/FlUpdate.cpp
+index f134742..4dee784 100644
+--- a/Source/FlUpdate.cpp
++++ b/Source/FlUpdate.cpp
+@@ -1,17 +1,21 @@
++#ifdef _WIN32
+ #define NOMINMAX
+ #include <windows.h>
+ #include <softpub.h>
+ #include <wintrust.h>
+ #include <wincrypt.h>
++#endif
+ 
+ #include "FlUpdate.h"
+ #include "Platform.h"
+ #include "Lang.h"
+ #include <regex>
+ 
++#ifdef _WIN32
+ #pragma comment (lib, "wintrust.lib")
+ #pragma comment (lib, "crypt32.lib")
+ #pragma comment (lib, "version.lib")
++#endif
+ 
+ using namespace juce;
+ 
+@@ -19,6 +23,7 @@ namespace FlUpdate
+ {
+     namespace
+     {
++       #ifdef _WIN32   // macOS: FlUpdateMac.cpp
+         /** Volle Dateiversion (4 Teile) aus der Versions-Ressource. */
+         String fullFileVersion (const File& file)
+         {
+@@ -110,6 +115,8 @@ namespace FlUpdate
+             RegCloseKey (uninstall);
+         }
+ 
++       #endif
++
+         String headerValue (const StringPairArray& headers, const String& name)
+         {
+             for (auto& key : headers.getAllKeys())
+@@ -120,7 +127,7 @@ namespace FlUpdate
+ 
+         const std::regex& installerPattern()
+         {
+-            static const std::regex re ("^flstudio_win64_([0-9]+(\\.[0-9]+){1,4})\\.exe$", std::regex::icase);
++            static const std::regex re (("^" + std::string (installerPrefix) + "([0-9]+(\\.[0-9]+){1,4})\\" + installerSuffix + "$"), std::regex::icase);
+             return re;
+         }
+     }
+@@ -154,6 +161,7 @@ namespace FlUpdate
+     }
+ 
+     //==============================================================================
++   #ifdef _WIN32
+     Installed findInstalled()
+     {
+         std::vector<Installed> all;
+@@ -175,6 +183,7 @@ namespace FlUpdate
+                 best = i;
+         return best;
+     }
++   #endif
+ 
+     //==============================================================================
+     bool isTrustedUrl (const URL& url)
+@@ -262,7 +271,7 @@ namespace FlUpdate
+         if (! folder.isDirectory())
+             return found;
+ 
+-        for (auto& f : folder.findChildFiles (File::findFiles, false, "flstudio_win64_*.exe"))
++        for (auto& f : folder.findChildFiles (File::findFiles, false, String (installerPrefix) + "*" + installerSuffix))
+             if (versionFromInstallerName (f.getFileName()).isNotEmpty())
+                 found.add (f);
+ 
+@@ -281,7 +290,7 @@ namespace FlUpdate
+                 deleted.add (f.getFileName());
+ 
+         // Unfertige Downloads anderer Versionen (von uns: flstudio_win64_<Version>.exe.part)
+-        for (auto& f : folder.findChildFiles (File::findFiles, false, "flstudio_win64_*.exe.part"))
++        for (auto& f : folder.findChildFiles (File::findFiles, false, String (installerPrefix) + "*" + installerSuffix + ".part"))
+             if (const auto v = versionFromInstallerName (f.getFileNameWithoutExtension()); v.isNotEmpty()
+                 && compareVersions (v, keepVersion) != 0 && f.deleteFile())
+                 deleted.add (f.getFileName());
+@@ -395,6 +404,7 @@ namespace FlUpdate
+         return {};
+     }
+ 
++   #ifdef _WIN32
+     bool isSignedByImageLine (const File& file)
+     {
+         const auto path = file.getFullPathName();
+@@ -450,6 +460,8 @@ namespace FlUpdate
+         return {};
+     }
+ 
++   #endif
++
+     bool isFlRunning (const Installed& installed)
+     {
+         return installed.exe.existsAsFile() && Platform::isFileInUse (installed.exe);
+@@ -477,7 +489,7 @@ namespace FlUpdate
+                 moved.add (f.getFileName());
+         }
+         // Unfertige Downloads anderer Versionen löschen (die braucht niemand)
+-        for (auto& f : folder.findChildFiles (File::findFiles, false, "flstudio_win64_*.exe.part"))
++        for (auto& f : folder.findChildFiles (File::findFiles, false, String (installerPrefix) + "*" + installerSuffix + ".part"))
+             if (const auto v = versionFromInstallerName (f.getFileNameWithoutExtension()); v.isNotEmpty() && compareVersions (v, keepVersion) != 0)
+                 f.deleteFile();
+         return moved;
+@@ -485,14 +497,14 @@ namespace FlUpdate
+ 
+     URL urlForVersion (const String& version)
+     {
+-        return URL ("https://install.image-line.com/flstudio/flstudio_win64_" + version + ".exe");
++        return URL ("https://install.image-line.com/flstudio/" + String (installerPrefix) + version + installerSuffix);
+     }
+ 
+     Latest checkVersion (const String& version)
+     {
+         Latest result;
+         result.version = version;
+-        result.fileName = "flstudio_win64_" + version + ".exe";
++        result.fileName = installerPrefix + version + installerSuffix;
+         result.url = urlForVersion (version);
+ 
+         if (versionFromInstallerName (result.fileName).isEmpty())
+@@ -550,7 +562,7 @@ namespace FlUpdate
+             candidates.addIfNotAlreadyThere (latestVersion);
+         for (auto& v : candidates)
+         {
+-            if (versionFromInstallerName ("flstudio_win64_" + v + ".exe").isEmpty())
++            if (versionFromInstallerName (installerPrefix + v + installerSuffix).isEmpty())
+                 continue;
+             auto* existing = find (v);
+             if (existing != nullptr && existing->localFile.existsAsFile())
+@@ -569,6 +581,7 @@ namespace FlUpdate
+     }
+ 
+     //==============================================================================
++   #ifdef _WIN32
+     File currentInstallFolder()
+     {
+         const auto path = WindowsRegistry::getValue ("HKEY_LOCAL_MACHINE\\SOFTWARE\\Image-Line\\Shared\\Paths\\Install path", {},
+@@ -632,6 +645,7 @@ namespace FlUpdate
+     {
+         return installed.exe.existsAsFile() && installed.exe.startAsProcess();
+     }
++   #endif
+ 
+     //==============================================================================
+     bool runSelfTest (const File& dir)
+@@ -641,13 +655,16 @@ namespace FlUpdate
+         struct U { static String s (const char* x) { return String::fromUTF8 (x); } static String s (const String& x) { return x; } };
+         const auto check = [&] (bool ok, const auto& what) { log.add ((ok ? "OK    " : "FEHLER ") + U::s (what)); allOk = allOk && ok; };
+ 
++        const auto name = [] (const String& v, const char* extra = "") { return installerPrefix + v + extra + installerSuffix; };
++        check (isAtLeast ("26.2.3", "26.2.3.5744") && ! isAtLeast ("26.2.2", "26.2.3.5744") && isAtLeast ("26.2.3.5744", "26.2.3.5744")
++                   && ! isAtLeast ("26.2.3.1", "26.2.3.5744") && ! isAtLeast ("", "26.2.3.5744"), "Version mit drei oder vier Teilen");
+         check (compareVersions ("26.2.2.5885", "26.1.7.5654") > 0, "Version neuer");
+         check (compareVersions ("26.10.0.1", "26.9.9.9") > 0, "Version zweistellig");
+         check (compareVersions ("26.2.2.5885", "26.2.2.5885") == 0, "Version gleich");
+         check (compareVersions ("", "1.0") < 0, "leere Version kleiner");
+-        check (versionFromInstallerName ("flstudio_win64_26.2.2.5885.exe") == "26.2.2.5885", "Version aus Dateiname");
+-        check (versionFromInstallerName ("FLStudio_Win64_21.0.3.3517.EXE") == "21.0.3.3517", "Dateiname Groß/klein");
+-        check (versionFromInstallerName ("flstudio_win64_26.2.2.5885 (1).exe").isEmpty(), "Kopie mit (1) zählt nicht");
++        check (versionFromInstallerName (name ("26.2.2.5885")) == "26.2.2.5885", "Version aus Dateiname");
++        check (versionFromInstallerName (name ("21.0.3.3517").toUpperCase()) == "21.0.3.3517", "Dateiname Groß/klein");
++        check (versionFromInstallerName (name ("26.2.2.5885", " (1)")).isEmpty(), "Kopie mit (1) zählt nicht");
+         check (versionFromInstallerName ("setup.exe").isEmpty(), "fremde exe zählt nicht");
+         check (isTrustedUrl (URL ("https://install.image-line.com/flstudio/x.exe")), "image-line.com erlaubt");
+         check (! isTrustedUrl (URL ("http://install.image-line.com/x.exe")), "http verboten");
+@@ -658,20 +675,20 @@ namespace FlUpdate
+         const auto folder = dir.getChildFile ("installers");
+         folder.deleteRecursively();
+         folder.createDirectory();
+-        for (auto* n : { "flstudio_win64_26.1.7.5654.exe", "flstudio_win64_26.2.0.5858.exe", "flstudio_win64_26.2.2.5885.exe",
+-                         "flstudio_win64_26.2.0.5858.exe.part", "flstudio_win64_26.2.2.5885 (1).exe", "andere.exe", "notes.txt" })
++        for (auto& n : { name ("26.1.7.5654"), name ("26.2.0.5858"), name ("26.2.2.5885"),
++                         name ("26.2.0.5858") + ".part", name ("26.2.2.5885", " (1)"), String ("andere.exe"), String ("notes.txt") })
+             folder.getChildFile (n).replaceWithText ("x");
+ 
+-        check (installersIn (folder).size() == 3 && installersIn (folder)[0].getFileName() == "flstudio_win64_26.2.2.5885.exe",
++        check (installersIn (folder).size() == 3 && installersIn (folder)[0].getFileName() == name ("26.2.2.5885"),
+                "Installer gefunden, neueste zuerst");
+         const auto deleted = deleteOldInstallers (folder, "26.2.2.5885");
+         check (deleted.size() == 3, String::fromUTF8 ("3 alte gelöscht (") + deleted.joinIntoString (", ") + ")");
+-        check (folder.getChildFile ("flstudio_win64_26.2.2.5885.exe").existsAsFile(), "aktueller bleibt");
+-        check (folder.getChildFile ("flstudio_win64_26.2.2.5885 (1).exe").existsAsFile()
++        check (folder.getChildFile (name ("26.2.2.5885")).existsAsFile(), "aktueller bleibt");
++        check (folder.getChildFile (name ("26.2.2.5885", " (1)")).existsAsFile()
+                && folder.getChildFile ("andere.exe").existsAsFile() && folder.getChildFile ("notes.txt").existsAsFile(),
+                "fremde Dateien bleiben");
+ 
+-        Latest l; l.ok = true; l.fileName = "flstudio_win64_26.2.2.5885.exe"; l.size = 1;
++        Latest l; l.ok = true; l.fileName = name ("26.2.2.5885"); l.size = 1;
+         check (completeInstaller (folder, l).existsAsFile(), "vollständiger Installer erkannt");
+         l.size = 999;
+         check (! completeInstaller (folder, l).existsAsFile(), "falsche Größe = nicht vollständig");
+@@ -679,19 +696,21 @@ namespace FlUpdate
+         check (! isSignedByImageLine (folder.getChildFile ("andere.exe")), "unsignierte Datei abgelehnt");
+ 
+         // Aufheben statt löschen: alte Installer wandern ins Archiv, der aktuelle und fremde Dateien bleiben
+-        for (auto* n : { "flstudio_win64_26.1.7.5654.exe", "flstudio_win64_26.2.0.5858.exe" })
++        for (auto& n : { name ("26.1.7.5654"), name ("26.2.0.5858") })
+             folder.getChildFile (n).replaceWithText ("x");
+         const auto moved = archiveOldInstallers (folder, "26.2.2.5885");
+-        check (moved.size() == 2 && archiveFolder (folder).getChildFile ("flstudio_win64_26.1.7.5654.exe").existsAsFile()
+-               && folder.getChildFile ("flstudio_win64_26.2.2.5885.exe").existsAsFile() && folder.getChildFile ("andere.exe").existsAsFile(),
++        check (moved.size() == 2 && archiveFolder (folder).getChildFile (name ("26.1.7.5654")).existsAsFile()
++               && folder.getChildFile (name ("26.2.2.5885")).existsAsFile() && folder.getChildFile ("andere.exe").existsAsFile(),
+                "alte Installer ins Archiv verschoben");
+-        check (deleteOldInstallers (folder, "26.2.2.5885").isEmpty() && archiveFolder (folder).getChildFile ("flstudio_win64_26.2.0.5858.exe").existsAsFile(),
++        check (deleteOldInstallers (folder, "26.2.2.5885").isEmpty() && archiveFolder (folder).getChildFile (name ("26.2.0.5858")).existsAsFile(),
+                "Löschen fasst das Archiv nicht an");
+ 
++       #ifdef _WIN32
+         check (silentArguments ({}) == "/S", "ohne Ordner nur /S");
+         check (silentArguments (File ("C:\\Program Files\\Image-Line\\FL Studio 2026")) == "/S /D=C:\\Program Files\\Image-Line\\FL Studio 2026",
+                "/D zuletzt, ohne Anführungszeichen");
+-        check (urlForVersion ("26.2.0.5858").toString (false) == "https://install.image-line.com/flstudio/flstudio_win64_26.2.0.5858.exe",
++       #endif
++        check (urlForVersion ("26.2.0.5858").toString (false) == "https://install.image-line.com/flstudio/" + name ("26.2.0.5858"),
+                "Link für eine Version");
+         log.add ("Info  Installationsordner: " + currentInstallFolder().getFullPathName());
+         folder.deleteRecursively();
+@@ -710,6 +729,7 @@ namespace FlUpdate
+ }
+ 
+ //==============================================================================
++#ifdef _WIN32
+ namespace Autostart
+ {
+     namespace
+@@ -736,3 +756,4 @@ namespace Autostart
+             WindowsRegistry::setValue (key, commandFor (exe));
+     }
+ }
++#endif
+diff --git a/Source/FlUpdate.h b/Source/FlUpdate.h
+index c4d0a83..a0dc1aa 100644
+--- a/Source/FlUpdate.h
++++ b/Source/FlUpdate.h
+@@ -14,8 +14,17 @@
+ */
+ namespace FlUpdate
+ {
+-    /** Offizieller Link von Image-Line, leitet immer auf den neuesten Windows-Installer weiter. */
++    /** Offizieller Link von Image-Line, leitet immer auf den neuesten Installer für dieses System weiter.
++        Dateinamen: flstudio_win64_<Version>.exe bzw. flstudio_mac_<Version>.dmg */
++   #if JUCE_MAC
++    inline constexpr const char* latestInstallerUrl = "https://support.image-line.com/redirect/flstudio_mac_installer";
++    inline constexpr const char* installerPrefix = "flstudio_mac_";
++    inline constexpr const char* installerSuffix = ".dmg";
++   #else
+     inline constexpr const char* latestInstallerUrl = "https://support.image-line.com/redirect/flstudio_win_installer";
++    inline constexpr const char* installerPrefix = "flstudio_win64_";
++    inline constexpr const char* installerSuffix = ".exe";
++   #endif
+ 
+     /** "26.2.2.5885" < "26.10.0.1" usw. Leere Version ist die kleinste. */
+     int compareVersions (const juce::String& a, const juce::String& b);
+@@ -133,6 +142,24 @@ namespace FlUpdate
+     bool startFlStudio (const Installed&);
+ 
+     //==============================================================================
++    /** Installierte Version ist die gesuchte (oder neuer). Nennt FL Studio nur drei Teile ("26.2.3"), zählen nur die. */
++    inline bool isAtLeast (const juce::String& installed, const juce::String& wanted)
++    {
++        const auto parts = juce::StringArray::fromTokens (installed, ".", {});
++        if (parts.size() >= 4)
++            return compareVersions (installed, wanted) >= 0;
++        auto shorter = juce::StringArray::fromTokens (wanted, ".", {});
++        shorter.removeRange (parts.size(), shorter.size());
++        return installed.isNotEmpty() && compareVersions (installed, shorter.joinIntoString (".")) >= 0;
++    }
++
++    /** Dieselbe Version, auch wenn FL Studio nur "26.2.3" statt "26.2.3.5744" nennt. */
++    inline bool isSame (const juce::String& installed, const juce::String& version)
++    {
++        return compareVersions (installed, version) == 0
++            || (installed.isNotEmpty() && installed.retainCharacters (".").length() == 2 && version.startsWith (installed + "."));
++    }
++
+     /** Selbsttest ohne Netz und ohne echte Dateien außerhalb von dir: schreibt dir/fltest.txt, true = alles ok. */
+     bool runSelfTest (const juce::File& dir);
+ }
+diff --git a/Source/FlUpdateMac.cpp b/Source/FlUpdateMac.cpp
+new file mode 100644
+index 0000000..06075b3
+--- /dev/null
++++ b/Source/FlUpdateMac.cpp
+@@ -0,0 +1,170 @@
++// macOS-Teile von FlUpdate (Windows: FlUpdate.cpp). Image-Line liefert ein .dmg mit "Install FL Studio.pkg" darin,
++// beide mit Developer ID signiert (Team N68WEP5ZZZ) und von Apple geprüft. FL Studio landet in /Applications.
++
++#include "FlUpdate.h"
++#include "Platform.h"
++#include "Lang.h"
++
++using namespace juce;
++
++namespace FlUpdate
++{
++    namespace
++    {
++        struct Output { int exitCode = -1; String text; };
++
++        Output run (const StringArray& command, int timeoutMs = 120000)
++        {
++            Output o;
++            ChildProcess p;
++            if (! p.start (command, ChildProcess::wantStdOut | ChildProcess::wantStdErr))
++                return o;
++            o.text = p.readAllProcessOutput();
++            if (p.waitForProcessToFinish (timeoutMs))
++                o.exitCode = (int) p.getExitCode();
++            return o;
++        }
++
++        String shellQuote (const String& s) { return "'" + s.replace ("'", "'\\''") + "'"; }
++
++        /** Eingehängtes .dmg, wird am Ende wieder ausgeworfen. */
++        struct MountedImage
++        {
++            explicit MountedImage (const File& dmg)
++                : folder (File::getSpecialLocation (File::tempDirectory).getChildFile ("fh-fl-" + String::toHexString (Random::getSystemRandom().nextInt64())))
++            {
++                folder.createDirectory();
++                mounted = run ({ "/usr/bin/hdiutil", "attach", dmg.getFullPathName(), "-nobrowse", "-readonly", "-noautoopen",
++                                 "-mountpoint", folder.getFullPathName() }, 300000).exitCode == 0;
++            }
++            ~MountedImage()
++            {
++                if (mounted && run ({ "/usr/bin/hdiutil", "detach", folder.getFullPathName() }).exitCode != 0)
++                    run ({ "/usr/bin/hdiutil", "detach", "-force", folder.getFullPathName() });
++                folder.deleteFile();   // nur der leere Ordner, nie rekursiv
++            }
++            File package() const
++            {
++                const auto found = mounted ? folder.findChildFiles (File::findFilesAndDirectories, false, "*.pkg") : Array<File>();
++                return found.size() == 1 ? found.getFirst() : File();
++            }
++            File folder;
++            bool mounted = false;
++        };
++    }
++
++    Installed findInstalled()
++    {
++        Installed best;
++        for (auto& root : { File ("/Applications"), File::getSpecialLocation (File::userHomeDirectory).getChildFile ("Applications") })
++            for (auto& app : root.findChildFiles (File::findDirectories, false, "FL Studio*.app"))
++            {
++                // "FL Studio 2026.app", "FL Studio 21.app" - nicht "FL Studio Remote" o.ä.
++                const auto rest = app.getFileNameWithoutExtension().substring (10).trim();
++                if (rest.isEmpty() || ! CharacterFunctions::isDigit (rest[0]))
++                    continue;
++                const auto contents = app.getChildFile ("Contents");
++                const auto program = contents.getChildFile ("MacOS").findChildFiles (File::findFiles, false, "*");
++                Installed item;
++                item.name = app.getFileNameWithoutExtension();
++                item.version = Platform::getFileVersion (contents.getChildFile ("Info.plist"));
++                for (auto& f : program)
++                    if (item.exe == File() || f.getFileNameWithoutExtension().startsWithIgnoreCase ("FL"))
++                        item.exe = f;
++                item.found = item.version.isNotEmpty();
++                if (item.found && (! best.found || compareVersions (item.version, best.version) > 0))
++                    best = item;
++            }
++        return best;
++    }
++
++    bool isSignedByImageLine (const File& file)
++    {
++        return file.existsAsFile()
++            && run ({ "/usr/bin/codesign", "--verify",
++                      "-R=anchor apple generic and certificate leaf[subject.OU] = \"N68WEP5ZZZ\"", file.getFullPathName() }, 300000).exitCode == 0;
++    }
++
++    String runInstaller (const File& file)
++    {
++        if (! file.existsAsFile())
++            return L ("Installer nicht gefunden.", "Installer not found.");
++        if (! isSignedByImageLine (file))
++            return L ("Der Installer ist nicht von Image Line signiert - wird nicht gestartet.", "The installer is not signed by Image Line - not started.");
++        // Das Abbild bleibt offen, solange der Installer läuft; auswerfen kann man es danach im Finder
++        const auto o = run ({ "/usr/bin/hdiutil", "attach", file.getFullPathName(), "-nobrowse", "-readonly", "-noautoopen" }, 300000);
++        const auto mount = o.text.fromLastOccurrenceOf ("/Volumes/", true, false).upToFirstOccurrenceOf ("\n", false, false).trim();
++        const auto packages = File::isAbsolutePath (mount) ? File (mount).findChildFiles (File::findFilesAndDirectories, false, "*.pkg") : Array<File>();
++        if (packages.size() != 1 || run ({ "/usr/bin/open", packages.getFirst().getFullPathName() }).exitCode != 0)
++            return L ("Installer konnte nicht gestartet werden.", "The installer could not be started.");
++        return {};
++    }
++
++    File currentInstallFolder()             { return {}; }   // FL Studio liegt immer in /Applications
++    String silentArguments (const File&)    { return {}; }
++
++    String runInstallerSilently (const File& installer, const File&, int& exitCode, std::function<bool()>)
++    {
++        exitCode = -1;
++        if (! installer.existsAsFile())
++            return L ("Installer nicht gefunden.", "Installer not found.");
++        if (! isSignedByImageLine (installer))
++            return L ("Der Installer ist nicht von Image Line signiert - wird nicht gestartet.", "The installer is not signed by Image Line - not started.");
++
++        MountedImage image (installer);
++        const auto package = image.package();
++        if (package == File())
++            return L ("Im Installer fehlt das Paket.", "The installer image contains no package.");
++
++        // macOS fragt mit seinem eigenen Fenster nach dem Passwort; diese App bekommt es nie zu sehen
++        const auto command = "/usr/sbin/installer -pkg " + shellQuote (package.getFullPathName()) + " -target /";
++        const auto script = "do shell script \"" + command.replace ("\\", "\\\\").replace ("\"", "\\\"") + "\" with administrator privileges";
++        const auto o = run ({ "/usr/bin/osascript", "-e", script }, 60 * 60 * 1000);
++        exitCode = o.exitCode;
++        if (o.exitCode != 0 && o.text.contains ("-128"))
++            return L ("Admin-Rechte abgelehnt – nichts installiert.", "Admin rights declined – nothing installed.");
++        return {};
++    }
++
++    bool startFlStudio (const Installed& installed)
++    {
++        return installed.exe.existsAsFile() && Platform::launch (installed.exe, {});
++    }
++}
++
++//==============================================================================
++/** Beim Anmelden einmal prüfen: ein LaunchAgent des Benutzers startet "<Programm> --autostart". */
++namespace Autostart
++{
++    namespace
++    {
++        File agent() { return File::getSpecialLocation (File::userHomeDirectory).getChildFile ("Library/LaunchAgents/com.faderhaus.flupdater.plist"); }
++
++        String textFor (const File& exe)
++        {
++            const auto path = exe.getFullPathName().replace ("&", "&amp;").replace ("<", "&lt;").replace (">", "&gt;");
++            return "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n"
++                   "<!DOCTYPE plist PUBLIC \"-//Apple//DTD PLIST 1.0//EN\" \"http://www.apple.com/DTDs/PropertyList-1.0.dtd\">\n"
++                   "<plist version=\"1.0\">\n<dict>\n"
++                   "    <key>Label</key><string>com.faderhaus.flupdater</string>\n"
++                   "    <key>ProgramArguments</key><array><string>" + path + "</string><string>--autostart</string></array>\n"
++                   "    <key>RunAtLoad</key><true/>\n"
++                   "</dict>\n</plist>\n";
++        }
++    }
++
++    bool isEnabled() { return agent().existsAsFile(); }
++
++    bool setEnabled (bool enabled, const File& exe)
++    {
++        if (! enabled)
++            return ! agent().existsAsFile() || agent().deleteFile();
++        return agent().getParentDirectory().createDirectory().wasOk() && agent().replaceWithText (textFor (exe), false, false, "\n");
++    }
++
++    void refresh (const File& exe)
++    {
++        if (isEnabled() && agent().loadFileAsString() != textFor (exe))
++            setEnabled (true, exe);
++    }
++}
+diff --git a/Source/Lang.h b/Source/Lang.h
+index 4df9ac7..da07b84 100644
+--- a/Source/Lang.h
++++ b/Source/Lang.h
+@@ -2,6 +2,15 @@
+ 
+ #include <juce_core/juce_core.h>
+ 
++namespace lang
++{
++   #if JUCE_MAC
++    inline constexpr bool onMac = true;
++   #else
++    inline constexpr bool onMac = false;
++   #endif
++}
++
+ /**
+     Sprache der App: Deutsch oder Englisch.
+ 
+diff --git a/Source/Main.cpp b/Source/Main.cpp
+index ff901e0..67306bb 100644
+--- a/Source/Main.cpp
++++ b/Source/Main.cpp
+@@ -69,7 +69,7 @@ public:
+     {
+         DocumentWindow::activeWindowStatusChanged();
+         updateCaption();
+-        if (isActiveWindow())
++        if (isActiveWindow() && ! snapshotMode)
+             pullSharedSettings();
+     }
+ 
+@@ -113,6 +113,7 @@ public:
+     }
+ 
+     MainComponent* content = nullptr;
++    static inline bool snapshotMode = false;   // Seitenbilder: nichts aus den gemeinsamen Einstellungen übernehmen
+ 
+ private:
+     AppSettings& settings;
+@@ -136,7 +137,9 @@ public:
+             Platform::waitForProcessExit (pid.getIntValue(), 15000);
+ 
+         const auto exe = File::getSpecialLocation (File::currentExecutableFile);
++       #if ! JUCE_MAC
+         exe.getSiblingFile (exe.getFileNameWithoutExtension() + ".old.exe").deleteFile();
++       #endif
+ 
+         // --- Tests ohne Fenster ---------------------------------------------------------------
+         if (const auto dir = value ("--fltest"); dir.isNotEmpty())
+@@ -244,6 +247,7 @@ public:
+         // --- Seitenbild für Tests ------------------------------------------------------------------
+         if (const auto shot = value ("--snapshot"); shot.isNotEmpty())
+         {
++            MainWindow::snapshotMode = true;
+             createWindow();
+             const auto page = value ("--page");
+             if (page == "samples")  window->content->showPage (MainComponent::Page::samples);
+@@ -372,6 +376,8 @@ public:
+     void askToInstall (const File& exe)
+     {
+         auto* aw = new AlertWindow (L ("FH FL Updater installieren?", "Install FH FL Updater?"),
++                                    lang::onMac ? L ("Die App kommt in den Programme-Ordner deines Benutzers. Entfernen geht in den Einstellungen der App.",
++                                                  "The app moves to your user's Applications folder. You can remove it in the app's settings.") :
+                                     L ("Die App wird nach %LOCALAPPDATA%\\Programs\\FH FL Updater kopiert und bekommt einen Eintrag im Startmenü. "
+                                        "Keine Admin-Rechte nötig, entfernen geht über \"Apps & Features\".",
+                                        "The app is copied to %LOCALAPPDATA%\\Programs\\FH FL Updater and gets a Start menu entry. "
+@@ -379,7 +385,9 @@ public:
+                                     MessageBoxIconType::NoIcon);
+         desktopToggle.setButtonText (L ("Desktop-Verknüpfung", "Desktop shortcut"));
+         desktopToggle.setSize (260, 32);
++       #if ! JUCE_MAC
+         aw->addCustomComponent (&desktopToggle);
++       #endif
+         aw->addButton (L ("Installieren", "Install"), 1, KeyPress (KeyPress::returnKey));
+         aw->addButton (L ("Ohne Installation starten", "Run without installing"), 2);
+         aw->addButton (L ("Abbrechen", "Cancel"), 0, KeyPress (KeyPress::escapeKey));
+diff --git a/Source/MainComponent.cpp b/Source/MainComponent.cpp
+index 99b327e..2daeb0c 100644
+--- a/Source/MainComponent.cpp
++++ b/Source/MainComponent.cpp
+@@ -44,8 +44,8 @@ SettingsView::SettingsView (AppSettings& s) : settings (s)
+     uninstallButton.getProperties().set (ds::variantProperty, "negative");
+     pb::setTrailingIcon (supportButton, ds::Icon::external);
+ 
+-    themeBox.addItemList ({ L ("Wie Windows", "Like Windows"), L ("Hell", "Light"), L ("Dunkel (FL Studio)", "Dark (FL Studio)") }, 1);
+-    languageBox.addItemList ({ L ("Wie Windows", "Like Windows"), "Deutsch", "English" }, 1);
++    themeBox.addItemList ({ (lang::onMac ? L ("Wie das System", "Like the system") : L ("Wie Windows", "Like Windows")), L ("Hell", "Light"), L ("Dunkel (FL Studio)", "Dark (FL Studio)") }, 1);
++    languageBox.addItemList ({ (lang::onMac ? L ("Wie das System", "Like the system") : L ("Wie Windows", "Like Windows")), "Deutsch", "English" }, 1);
+ 
+     changeInstallerButton.onClick = [this] { chooseFolder (true); };
+     openInstallerButton.onClick = [this] { if (settings.installerFolder().isDirectory()) settings.installerFolder().startAsProcess(); };
+@@ -145,7 +145,7 @@ SettingsView::SettingsView (AppSettings& s) : settings (s)
+         { "", tL ("FL Studio danach starten", "Start FL Studio afterwards"),
+           tL ("Nach einer automatischen Installation öffnet sich FL Studio von selbst.", "FL Studio opens by itself after an automatic installation."),
+           nullptr, { &startFlToggle } },
+-        { tL ("Prüfen", "Checking"), tL ("Beim Windows-Start prüfen", "Check when Windows starts"),
++        { tL ("Prüfen", "Checking"), (lang::onMac ? tL ("Beim Anmelden prüfen", "Check when you log in") : tL ("Beim Windows-Start prüfen", "Check when Windows starts")),
+           tL ("Prüft einmal nach dem Anmelden und schließt sich dann komplett. Nur bei einem Update öffnet sich das Fenster.",
+               "Checks once after you sign in, then closes completely. The window only opens when there is an update."),
+           nullptr, { &autostartToggle } },
+@@ -172,6 +172,12 @@ SettingsView::SettingsView (AppSettings& s) : settings (s)
+           nullptr, {} },
+     };
+ 
++   #if JUCE_MAC
++    // FL Studio liegt auf dem Mac immer in /Applications: kein wählbarer Installationsordner
++    rows.erase (std::remove_if (rows.begin(), rows.end(), [this] (const auto& r)
++                { return std::find (r.controls.begin(), r.controls.end(), (Component*) &changeInstallFolderButton) != r.controls.end(); }), rows.end());
++    changeInstallFolderButton.setVisible (false);
++   #endif
+     refresh();
+ }
+ 
+@@ -186,7 +192,7 @@ void SettingsView::refresh()
+     }
+     oldInstallersBox.setSelectedItemIndex (settings.deleteOldInstallers() ? 0 : 1, dontSendNotification);
+     installModeBox.setSelectedItemIndex (settings.silentInstall() ? 1 : 0, dontSendNotification);
+-    resetInstallFolderButton.setVisible (settings.installFolder() != File());
++    resetInstallFolderButton.setVisible (! lang::onMac && settings.installFolder() != File());
+     startFlToggle.setEnabled (settings.silentInstall());
+     changeInstallFolderButton.setEnabled (settings.silentInstall());
+ 
+diff --git a/Source/Platform.h b/Source/Platform.h
+index c4ed892..064c1d3 100644
+--- a/Source/Platform.h
++++ b/Source/Platform.h
+@@ -80,6 +80,21 @@ namespace Platform
+     void waitForProcessExit (int processId, int timeoutMs);
+ }
+ 
++#if JUCE_MAC
++namespace Platform
++{
++    /** Das ganze Bundle (X.app) zu einer Datei darin, sonst die Datei selbst. */
++    juce::File bundleOf (const juce::File& program);
++    bool unpack (const juce::File& zip, const juce::File& folder);
++    /** Bundle kopieren, mit Rechten, Verknüpfungen und gültiger Signatur. */
++    bool copyBundle (const juce::File& from, const juce::File& to);
++    bool launch (const juce::File& program, const juce::String& args);
++    juce::File programsRoot();   // ~/Applications
++    bool startAfterExit (const juce::File& exe, const juce::String& args);
++    void deleteFolderAfterExit (const juce::File& folder);
++}
++#endif
++
+ /** Startzeiten messen: Faderhaus.exe --starttimes <datei> schreibt die Marken nach dem Start in die Datei.
+     Ohne den Schalter landet nur "erstes Bild" im Protokoll. */
+ namespace starttime
+diff --git a/Source/PlatformMac.mm b/Source/PlatformMac.mm
+new file mode 100644
+index 0000000..51fd07d
+--- /dev/null
++++ b/Source/PlatformMac.mm
+@@ -0,0 +1,182 @@
++#include "Platform.h"
++
++#if JUCE_MAC
++
++#include <juce_gui_basics/juce_gui_basics.h>
++#import <Foundation/Foundation.h>
++#include <libproc.h>
++#include <signal.h>
++#include <sys/sysctl.h>
++#include <sys/wait.h>
++#include <unistd.h>
++
++using namespace juce;
++
++/** macOS-Gegenstück zu Platform.cpp. Programme sind Ordner ("X.app"); "Programmdatei" heißt hier immer die Datei darin
++    (X.app/Contents/MacOS/X), ersetzt und gelöscht wird das ganze Bundle (bundleOf). Alles ohne Admin-Rechte. */
++namespace Platform
++{
++    namespace
++    {
++        File home() { return File::getSpecialLocation (File::userHomeDirectory); }
++
++        String shellQuote (const String& s) { return "'" + s.replace ("'", "'\\''") + "'"; }
++
++        /** Befehl für die Shell, losgelöst von diesem Prozess: läuft weiter, wenn Faderhaus beendet ist. */
++        bool runDetached (const String& command)
++        {
++            // vor fork() alles bereitlegen: danach sind im Kindprozess nur einfache Systemaufrufe erlaubt
++            const auto utf8 = command.toStdString();
++            const auto child = fork();
++            if (child < 0)
++                return false;
++            if (child == 0)
++            {
++                setsid();
++                for (int fd = 3; fd < 1024; ++fd)
++                    ::close (fd);
++                if (fork() == 0)
++                    execl ("/bin/sh", "sh", "-c", utf8.c_str(), (char*) nullptr);
++                _exit (0);
++            }
++            int status = 0;
++            waitpid (child, &status, 0);
++            return true;
++        }
++
++        bool run (const StringArray& command, int timeoutMs = 120000)
++        {
++            ChildProcess p;
++            return p.start (command, 0) && p.waitForProcessToFinish (timeoutMs) && p.getExitCode() == 0;
++        }
++
++        String waitForThisProcess()
++        {
++            return "i=0; while kill -0 " + String (getProcessId()) + " 2>/dev/null && [ $i -lt 150 ]; do sleep 0.2; i=$((i+1)); done; ";
++        }
++
++        String openCommand (const File& exe, const String& args)
++        {
++            return "/usr/bin/open " + shellQuote (bundleOf (exe).getFullPathName()) + (args.isNotEmpty() ? " --args " + args : String());
++        }
++    }
++
++    //==============================================================================
++    File programsRoot()     { return home().getChildFile ("Applications"); }
++        File downloadsFolder()  { return home().getChildFile ("Downloads"); }
++
++    File bundleOf (const File& program)
++    {
++        for (auto f = program; f != f.getParentDirectory(); f = f.getParentDirectory())
++            if (f.hasFileExtension (".app;.vst3;.component"))
++                return f;
++        return program;
++    }
++
++    bool unpack (const File& zip, const File& folder)
++    {
++        // ditto statt JUCE: erhält Ausführungsrechte und Verknüpfungen, sonst wäre die Signatur kaputt
++        return folder.createDirectory().wasOk()
++            && run ({ "/usr/bin/ditto", "-x", "-k", zip.getFullPathName(), folder.getFullPathName() });
++    }
++
++    bool copyBundle (const File& from, const File& to)
++    {
++        if (to.exists() || ! to.getParentDirectory().createDirectory().wasOk()
++             || ! run ({ "/usr/bin/ditto", from.getFullPathName(), to.getFullPathName() }))
++            return false;
++        // Der Benutzer hat diese App schon freigegeben (sie läuft ja): die Kopie fragt nicht noch einmal
++        run ({ "/usr/bin/xattr", "-dr", "com.apple.quarantine", to.getFullPathName() });
++        return true;
++    }
++
++    bool launch (const File& program, const String& args)
++    {
++        if (! program.existsAsFile())
++            return false;
++        // Mit Argumenten direkt: "open" reicht sie an eine schon laufende App nicht weiter
++        if (args.isNotEmpty())
++            return runDetached (shellQuote (program.getFullPathName()) + " " + args + " >/dev/null 2>&1");
++        return run ({ "/usr/bin/open", bundleOf (program).getFullPathName() }, 20000);
++    }
++
++    //==============================================================================
++    // Nur private Builds speichern einen Token: lieber gar nicht speichern als im Klartext.
++    String protectString (const String&)   { return {}; }
++    String unprotectString (const String&) { return {}; }
++
++    int getProcessId() { return (int) getpid(); }
++
++    double msSinceProcessStart()
++    {
++        struct kinfo_proc info {};
++        size_t size = sizeof (info);
++        int query[] = { CTL_KERN, KERN_PROC, KERN_PROC_PID, getpid() };
++        if (sysctl (query, 4, &info, &size, nullptr, 0) != 0 || size == 0)
++            return 0.0;
++        const auto start = info.kp_proc.p_starttime;
++        return jmax (0.0, (double) Time::currentTimeMillis() - ((double) start.tv_sec * 1000.0 + start.tv_usec / 1000.0));
++    }
++
++    String getFileVersion (const File& file)
++    {
++        const auto plist = bundleOf (file).getChildFile ("Contents/Info.plist");
++        if (! plist.existsAsFile())
++            return {};
++        @autoreleasepool
++        {
++            NSDictionary* info = [NSDictionary dictionaryWithContentsOfFile: [NSString stringWithUTF8String: plist.getFullPathName().toRawUTF8()]];
++            id version = [info objectForKey: @"CFBundleShortVersionString"];
++            return [version isKindOfClass: [NSString class]] ? String::fromUTF8 ([(NSString*) version UTF8String]) : String();
++        }
++    }
++
++    bool isFileInUse (const File& file)
++    {
++        if (! file.existsAsFile())
++            return false;
++
++        // Wer hat die Datei offen oder in den Speicher geladen (laufendes Programm, Plugin in einer DAW)?
++        // Prozesse anderer Benutzer bleiben unsichtbar.
++        const auto path = file.getLinkedTarget().getFullPathName();
++        std::vector<pid_t> pids (4096);
++        return proc_listpidspath (PROC_ALL_PIDS, 0, path.toRawUTF8(), PROC_LISTPIDSPATH_EXCLUDE_EVTONLY,
++                                  pids.data(), (int) (pids.size() * sizeof (pid_t))) > 0;
++    }
++
++    void waitForProcessExit (int processId, int timeoutMs)
++    {
++        const auto end = Time::getMillisecondCounter() + (uint32) timeoutMs;
++        while (kill (processId, 0) == 0 && Time::getMillisecondCounter() < end)
++            Thread::sleep (100);
++    }
++
++    bool startAfterExit (const File& exe, const String& args)
++    {
++        return runDetached (waitForThisProcess() + openCommand (exe, args));
++    }
++
++    void deleteFolderAfterExit (const File& folder)
++    {
++        runDetached (waitForThisProcess() + "rm -rf -- " + shellQuote (folder.getFullPathName()));
++    }
++
++    //==============================================================================
++    // Fensterrahmen, Symbol und Titelleiste kommen von macOS
++    void setSeamlessCaption (void*, uint32, uint32) {}
++    void setWindowIcons (void*, const Image&, const Image&) {}
++    bool systemUsesLightTheme() { return ! Desktop::getInstance().isDarkModeActive(); }
++
++    // Admin-Rechte braucht hier nichts: Plugins liegen in ~/Library/Audio/Plug-Ins, Programme in ~/Applications
++    String currentUserSid() { return {}; }
++    bool runElevatedAndWait (const File&, const String&, int) { return false; }
++    bool grantUserModify (const File&, const String&) { return false; }
++
++    // Verknüpfungen braucht macOS nicht: Spotlight findet alles in den Programme-Ordnern
++    File shortcutTarget (const File&) { return {}; }
++    bool createShortcut (const File&, const File&, const String&) { return true; }
++    int retargetShortcuts (const File&, const File&, const String&, const File&) { return 0; }
++    int refreshShortcuts (const File&, const String&, const StringArray&, const File&) { return 0; }
++}
++
++#endif
+diff --git a/Source/SamplesPage.cpp b/Source/SamplesPage.cpp
+index 6dd6d1c..c5b6df4 100644
+--- a/Source/SamplesPage.cpp
++++ b/Source/SamplesPage.cpp
+@@ -1543,7 +1543,7 @@ void SamplesPage::showAreaMenu (int a)
+ 
+     PopupMenu m;
+     m.addItem (1, L ("Öffnen", "Open"));
+-    m.addItem (2, L ("Im Explorer zeigen", "Show in Explorer"));
++    m.addItem (2, lang::onMac ? L ("Im Finder zeigen", "Show in Finder") : L ("Im Explorer zeigen", "Show in Explorer"));
+     m.addSeparator();
+     m.addItem (3, L ("Ordner löschen …", "Delete folder …"));
+ 
+@@ -1733,7 +1733,7 @@ void SamplesPage::showGenreMenu (int g)
+ {
+     PopupMenu m;
+     m.addItem (1, L ("Öffnen", "Open"));
+-    m.addItem (2, L ("Im Explorer zeigen", "Show in Explorer"));
++    m.addItem (2, lang::onMac ? L ("Im Finder zeigen", "Show in Finder") : L ("Im Explorer zeigen", "Show in Explorer"));
+     m.addSeparator();
+     m.addItem (3, L ("Eigenes Bild wählen …", "Choose custom image …"));
+     m.addItem (4, L ("Bild zurücksetzen", "Reset image"), coverFile (genres[(size_t) g].name).existsAsFile());
+diff --git a/Source/UpdatePage.cpp b/Source/UpdatePage.cpp
+index ecc2864..57ce45c 100644
+--- a/Source/UpdatePage.cpp
++++ b/Source/UpdatePage.cpp
+@@ -63,7 +63,7 @@ UpdatePage::UpdatePage (AppSettings& s)
+     pb::makeSmall (changeFolderButton);
+ 
+     deleteOldToggle.setButtonText (L ("Alte Installer löschen", "Delete old installers"));
+-    autostartToggle.setButtonText (L ("Beim Windows-Start prüfen", "Check when Windows starts"));
++    autostartToggle.setButtonText (lang::onMac ? L ("Beim Anmelden prüfen", "Check when you log in") : L ("Beim Windows-Start prüfen", "Check when Windows starts"));
+ 
+     primaryButton.onClick = [this]
+     {
+@@ -121,7 +121,7 @@ void UpdatePage::refreshFromSettings()
+ //==============================================================================
+ bool UpdatePage::hasUpdate() const
+ {
+-    return latest.ok && (! installed.found || FlUpdate::compareVersions (latest.version, installed.version) > 0);
++    return latest.ok && (! installed.found || ! FlUpdate::isAtLeast (installed.version, latest.version));
+ }
+ 
+ void UpdatePage::checkNow()
+@@ -158,7 +158,7 @@ void UpdatePage::startUpdate()
+ 
+ bool UpdatePage::isTarget (const FlUpdate::Installed& i) const
+ {
+-    return i.found && FlUpdate::compareVersions (i.version, target.version) == 0;
++    return i.found && FlUpdate::isSame (i.version, target.version);
+ }
+ 
+ void UpdatePage::showVersionMenu (const std::vector<FlUpdate::Choice>& choices)
+@@ -169,13 +169,13 @@ void UpdatePage::showVersionMenu (const std::vector<FlUpdate::Choice>& choices)
+     for (auto& c : choices)
+     {
+         String text = c.version;
+-        if (installed.found && FlUpdate::compareVersions (c.version, installed.version) == 0)
++        if (installed.found && FlUpdate::isSame (installed.version, c.version))
+             text << L ("  (installiert)", "  (installed)");
+         else if (latest.ok && FlUpdate::compareVersions (c.version, latest.version) == 0)
+             text << L ("  (neueste)", "  (latest)");
+         text << (c.localFile.existsAsFile() ? L ("  ·  liegt im Ordner", "  ·  in the folder")
+                                            : de ("  ·  ") + L ("Download ", "download ") + sizeText (c.server.size));
+-        menu.addItem (id++, text, true, installed.found && FlUpdate::compareVersions (c.version, installed.version) == 0);
++        menu.addItem (id++, text, true, installed.found && FlUpdate::isSame (installed.version, c.version));
+     }
+     if (choices.empty())
+         menu.addItem (-1, L ("Keine Versionen gefunden", "No versions found"), false);
+@@ -225,11 +225,11 @@ void UpdatePage::repair()
+     File local;
+     for (auto& dir : { settings.installerFolder(), FlUpdate::archiveFolder (settings.installerFolder()) })
+         for (auto& f : FlUpdate::installersIn (dir))
+-            if (local == File() && FlUpdate::compareVersions (FlUpdate::versionFromInstallerName (f.getFileName()), installed.version) == 0
++            if (local == File() && FlUpdate::isSame (installed.version, FlUpdate::versionFromInstallerName (f.getFileName()))
+                 && FlUpdate::isSignedByImageLine (f))
+                 local = f;
+ 
+-    const bool onServer = latest.ok && FlUpdate::compareVersions (latest.version, installed.version) == 0;
++    const bool onServer = latest.ok && FlUpdate::isSame (installed.version, latest.version);
+     const auto how = settings.silentInstall() ? L ("ohne Klicks", "without clicks") : L ("mit dem Installer-Fenster", "with the installer window");
+ 
+     if (local == File() && ! onServer)
+@@ -369,7 +369,13 @@ void UpdatePage::run()
+     {
+         // bekannte Versionen: früher gesehene + die, von denen wir wissen, dass Image-Line sie noch hatte
+         auto known = settings.knownVersions();
+-        for (auto* v : { "26.2.0.5858", "26.2.2.5885", "26.2.3.5893" })
++        for (auto* v : {
++                         #if JUCE_MAC
++                          "26.2.3.5744"
++                         #else
++                          "26.2.0.5858", "26.2.2.5885", "26.2.3.5893"
++                         #endif
++                         })
+             known.addIfNotAlreadyThere (v);
+         if (installed.found)
+             known.addIfNotAlreadyThere (installed.version);
+@@ -496,7 +502,8 @@ void UpdatePage::launchInstaller()
+     {
+         phase = Phase::installing;
+         message = L ("Installiere FL Studio ", "Installing FL Studio ") + target.version + L (" ohne Klicks …", " without clicks …");
+-        detail = L ("Windows fragt einmal nach Admin-Rechten. Das dauert ein paar Minuten.", "Windows asks once for admin rights. This takes a few minutes.");
++        detail = lang::onMac ? L ("macOS fragt einmal nach deinem Passwort. Das dauert ein paar Minuten.", "macOS asks for your password once. This takes a few minutes.")
++                          : L ("Windows fragt einmal nach Admin-Rechten. Das dauert ein paar Minuten.", "Windows asks once for admin rights. This takes a few minutes.");
+         jobInstaller = installerFile;
+         jobInstallFolder = settings.effectiveInstallFolder();
+         job = Job::install;
+@@ -877,7 +884,7 @@ void UpdatePage::setDemoState (const String& which)
+     installed = { true, "FL Studio 2026", "26.1.7.5654", File() };
+     latest.ok = true;
+     latest.version = "26.2.2.5885";
+-    latest.fileName = "flstudio_win64_26.2.2.5885.exe";
++    latest.fileName = String (FlUpdate::installerPrefix) + "26.2.2.5885" + FlUpdate::installerSuffix;
+     latest.size = 1121917752;
+     checkedOnce = true;
+     resultInstalled = installed;

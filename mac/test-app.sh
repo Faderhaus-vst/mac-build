@@ -15,5 +15,13 @@ done
 kill -0 $pid 2>/dev/null || { echo "App beendet sich nach dem Start"; failed=1; }
 screencapture -x "$report/app.png" || true
 kill $pid 2>/dev/null; wait $pid 2>/dev/null
+# FH FL Updater: eigene Tests, echte Abfrage bei Image-Line, Fenster
+if [ -f "$packages/fl-updater/FHFLUpdater-Mac.zip" ]; then
+    ditto -x -k "$packages/fl-updater/FHFLUpdater-Mac.zip" "$work/flu"; flu="$work/flu/FH FL Updater.app/Contents/MacOS/FH FL Updater"
+    for t in fltest installtest synctest; do limit "$flu" --$t "$work/flu"; f="$work/flu/$t.txt"; echo "== FL Updater $t"; cat "$f"; cp "$f" "$report/flu-$t.txt"; grep -q "^ALLES OK" "$f" || failed=1; done
+    limit "$flu" --checkonly "$work/flu/check.txt"; echo "== FL Updater, Abfrage"; cat "$work/flu/check.txt"; cp "$work/flu/check.txt" "$report/flu-check.txt"
+    "$flu" & pid=$!; sleep 12; kill -0 $pid 2>/dev/null || { echo "FL Updater beendet sich nach dem Start"; failed=1; }
+    screencapture -x "$report/fl-updater.png" || true; kill $pid 2>/dev/null; wait $pid 2>/dev/null
+fi
 find ~/Library/Logs/DiagnosticReports -name "*.ips" -newer "$work" -exec cp {} "$report/" \; 2>/dev/null
 exit $failed
