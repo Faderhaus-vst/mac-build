@@ -7,6 +7,7 @@
 #ifndef GL_SILENCE_DEPRECATION
  #define GL_SILENCE_DEPRECATION 1
 #endif
+#include <juce_opengl/juce_opengl.h>   // muss vor Apples OpenGL-Dateien stehen
 #include <OpenGL/CGLCurrent.h>
 #include <OpenGL/CGLTypes.h>
 #include <OpenGL/OpenGL.h>

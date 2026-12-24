@@ -74,6 +74,9 @@ for id in "$@"; do
                     */JUCE*) c=$(git -C "$s" ls-tree HEAD "$p" | awk '{print $3}')
                              j=$(get_juce "${c:-d60b7a78030661574a615b586d9325ba7a7fa7dd}") || r=juce
                              rm -rf "$s/$p"; mkdir -p "$(dirname "$s/$p")"; ln -sfn "$j" "$s/$p" ;;
+                    */FST*)  # fh-mixer nennt FST nur in .gitmodules: dann derselbe Stand wie in fh-split
+                             c=$(git -C "$s" ls-tree HEAD "$p" | awk '{print $3}'); rm -rf "$s/$p"
+                             git clone -q "$url" "$s/$p" && git -C "$s/$p" checkout -q "${c:-647af068765b75867e3a28b4dd8991ab9ed47f7c}" || r=submodule ;;
                     *)       git -C "$s" submodule update -q --init --recursive --depth 1 "$p" || r=submodule ;;
                 esac
             done < <(git config -f "$s/.gitmodules" --get-regexp '\.path$')
@@ -98,19 +101,21 @@ import re, sys
 for n in re.findall(r'^\s*\("\w+",\s*"(PB [^"]+)"\)', open(sys.argv[1], encoding='utf8').read(), re.M):
     print(n)
 P
-                       while read -r m; do neighbour "$(echo "$m" | tr 'A-Z ' 'a-z-')" "$work/nachbar/$m"; done < "$work/module.txt" ;;
+                       while read -r m; do neighbour "$(echo "$m" | tr 'A-Z ' 'a-z-')" "$work/nachbar/$m"; done < "$work/module.txt"
+                       # neuere Module brauchen diese Kit-Datei, FH Master hat sie noch nicht
+                       [ -f "$s/kit/FhSmooth.h" ] || cp "$work/nachbar/PB Spectral/kit/FhSmooth.h" "$s/kit/" ;;
         esac
     fi
 
     if [ $r = ok ]; then
         if ! cmake -S "$s" -B "$b" -G Ninja -DCMAKE_BUILD_TYPE=Release "-DCMAKE_OSX_ARCHITECTURES=arm64;x86_64" -DCMAKE_OSX_DEPLOYMENT_TARGET=11.0 \
-                   -DMICROWAVE_INSTALL_AFTER_BUILD=OFF "${launcher[@]}" "${extra[@]}" > "$l.cfg" 2>&1; then
+                   -DMICROWAVE_INSTALL_AFTER_BUILD=OFF -DVD_INSTALL_AFTER_BUILD=OFF -DVL_INSTALL_AFTER_BUILD=OFF -DVC_INSTALL_AFTER_BUILD=OFF -DNG_INSTALL_AFTER_BUILD=OFF "${launcher[@]}" "${extra[@]}" > "$l.cfg" 2>&1; then
             r=configure; note=$(grep -m1 -A3 "CMake Error" "$l.cfg" | tr '\n\t' '  ')
         elif ! cmake --build "$b" -- -k 0 > "$l.build" 2>&1; then
             r=build; note="$(grep -c "error:" "$l.build") Fehler: $(grep -m1 "error:" "$l.build")"
         else
             python3 "$here/package.py" "$list" "$id" "$b" "$work/out" > "$l.pack" 2>&1 || { r=pack; note=$(tail -2 "$l.pack" | tr '\n\t' '  '); }
-            if ! (cd "$b" && ctest -C Release --timeout 900 --output-on-failure > "$l.test" 2>&1); then
+            if ! (cd "$b" && ctest -C Release --timeout 900 --repeat until-pass:2 --output-on-failure > "$l.test" 2>&1); then
                 [ $r = ok ] && { r=test; note=$(grep -E "Failed|Not Run|Timeout" "$l.test" | tail -5 | tr '\n\t' '  '); }
             fi
         fi

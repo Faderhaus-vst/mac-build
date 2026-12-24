@@ -25,6 +25,10 @@ if '--juce' in sys.argv:
     print('JUCE', changed or 'unveraendert')
     sys.exit()
 
+RUN_LOOP = '''// Nur diese zwei Namen aus CoreFoundation: der ganze Header braechte einen zweiten Typ "Point" mit
+extern "C" const struct __CFString* const kCFRunLoopDefaultMode;
+extern "C" int CFRunLoopRunInMode (const struct __CFString*, double, unsigned char);'''
+
 UNIX = '(defined (__linux__) || defined (__APPLE__))'
 
 def shared_memory(s):
@@ -36,6 +40,9 @@ def shared_memory(s):
         s = s.replace('defined (__linux__)', UNIX)
         s = s.replace(' #include <sys/mman.h>\n', ' #include <sys/mman.h>\n #include <sys/stat.h>\n')
     s = s.replace('O_RDWR | O_CREAT | O_CLOEXEC', 'O_RDWR | O_CREAT')
+    # Namen sind auf dem Mac höchstens 31 Zeichen lang: längere (nur in Tests) durch eine Prüfsumme ersetzen
+    s = s.replace('shm_open (("/" + key + "-" + std::to_string (getuid())).c_str()',
+                  'shm_open ((key.size() > 23 ? "/fh" + std::to_string (std::hash<std::string>() (key)) : "/" + key + "-" + std::to_string (getuid())).c_str()')
     return re.sub(r'if \((::)?ftruncate \(fd, \(off_t\) ([^;\n]+?)\) == 0\)\n',
                   lambda m: 'struct stat info {};\n            if ((::fstat (fd, &info) == 0 && info.st_size > 0) || ::ftruncate (fd, (off_t) %s) == 0)\n' % m.group(2), s)
 
@@ -57,7 +64,7 @@ def sync_check(s):
     """Reverb 4D, Prüfprogramm: Ereignisschleife."""
     if '__APPLE__' in s:
         return s
-    s = s.replace('#elif defined (__linux__)\n #include <juce_events', '#elif defined (__APPLE__)\n #include <CoreFoundation/CoreFoundation.h>\n#elif defined (__linux__)\n #include <juce_events')
+    s = s.replace('#elif defined (__linux__)\n #include <juce_events', '#elif defined (__APPLE__)\n' + RUN_LOOP + '\n#elif defined (__linux__)\n #include <juce_events')
     return s.replace('           #else\n            while (juce::detail::dispatch', '           #elif defined (__APPLE__)\n            CFRunLoopRunInMode (kCFRunLoopDefaultMode, 0.002, false);\n           #else\n            while (juce::detail::dispatch')
 
 FILES = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'files')
@@ -103,14 +110,14 @@ if has('Source/VisualsBridge.cpp'):   # FH Viewer: GLSL 1.20, also ein Kontext m
     def bridge(s):
         if 'CGLGetCurrentContext' in s:
             return s
-        s = s.replace(' #include <EGL/egl.h>', ' #define GL_SILENCE_DEPRECATION 1\n #include <OpenGL/OpenGL.h>')
+        s = s.replace(' #include <EGL/egl.h>', ' #define GL_SILENCE_DEPRECATION 1\n #include <juce_opengl/juce_opengl.h>   // vor Apples OpenGL-Dateien\n #include <OpenGL/OpenGL.h>')
         return re.sub(r'(       #else\n)        EGLDisplay display.*?\n        }\n(       #endif)',
                       r'\1        CGLContextObj context = CGLGetCurrentContext();\n        ~RestoreContext()   { CGLSetCurrentContext (context); }\n\2', s, flags=re.S)
     edit(os.path.join(root, 'Source/VisualsBridge.cpp'), bridge)
 if has('Source/App/VirtualMidiPort.cpp'):   # Critter Band
     replace('Source/App/Main.cpp', ('#if JUCE_LINUX\n        setUsingNativeTitleBar (true);', '#if JUCE_LINUX || JUCE_MAC\n        setUsingNativeTitleBar (true);'))
     replace('Source/PluginEditor.h', ('#if JUCE_LINUX\n    static constexpr int titleHeight', '#if JUCE_LINUX || JUCE_MAC\n    static constexpr int titleHeight'))
-    replace('Tests/HostTest.cpp', ('#else\nnamespace juce::detail { bool dispatch', '#elif defined (__APPLE__)\n #include <CoreFoundation/CoreFoundation.h>\n#else\nnamespace juce::detail { bool dispatch'),
+    replace('Tests/HostTest.cpp', ('#else\nnamespace juce::detail { bool dispatch', '#elif defined (__APPLE__)\n' + RUN_LOOP + '\n#else\nnamespace juce::detail { bool dispatch'),
             ('       #else\n        while (juce::detail::dispatch', '       #elif defined (__APPLE__)\n        CFRunLoopRunInMode (kCFRunLoopDefaultMode, 0.002, false);\n       #else\n        while (juce::detail::dispatch'))
 if has('CMakeLists.txt') and (has('Engine/FhVisEngine.cmake') or has('Source/VisualsBridge.cpp')):
     edit(os.path.join(root, 'CMakeLists.txt'), lambda s: s if 'enable_language(OBJCXX)' in s else re.sub(r'(?m)^(project\s*\([^)]*\))', r'\1\nenable_language(OBJCXX)', s, count=1))
@@ -122,6 +129,8 @@ for folder, dirs, files in os.walk(root):
         if name.endswith(('.h', '.cpp')):
             with open(path, encoding='utf8', errors='replace') as f:
                 text = f.read()
+            if 'juce::jmax<size_t>' in text:   # auf dem Mac verwechselt der Compiler das mit einer SIMD-Fassung
+                edit(path, lambda s: s.replace('juce::jmax<size_t>', 'std::max<size_t>'))
             if 'shm_open' in text:
                 edit(path, shared_memory)
             if name == 'PluginCatalog.cpp':
