@@ -11,6 +11,7 @@
       app        - eine .exe (Release-Datei ist die .exe selbst oder eine .zip mit der .exe)
       vst3       - ein VST3-Bundle (Release-Datei: .zip mit "<bundle>.vst3/...")
       standalone - Standalone-Version eines Plugins (.zip mit der .exe)
+      au         - nur macOS, aus vst3 abgeleitet: Audio Unit für Logic und GarageBand (.zip mit "<bundle>.component/...")
 */
 struct ProductPart
 {
@@ -35,7 +36,7 @@ struct Product
     juce::StringArray collections;      // ids aus "collections", z.B. "essentials"
     juce::String publisher { "Faderhaus" };
     juce::Colour colour { 0xff4fc3f7 };
-    ProductPart app, vst3, standalone;
+    ProductPart app, vst3, standalone, au;
     bool comingSoon = false;   // "comingSoon": true - wird gezeigt, aber noch nicht geladen (kein Release, keine Updates);
                                // eine vorhandene Installation bleibt erkannt und startbar
 };

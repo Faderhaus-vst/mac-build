@@ -157,6 +157,15 @@ for path in ('kit/PbKit.cmake', 'CMakeLists.txt'):
     if has(path) and 'juce_add_plugin' in open(os.path.join(root, path), encoding='utf8').read():
         edit(os.path.join(root, path), lambda s: re.sub(r'(FORMATS\s+|pb_formats )VST3(?!\s+AU\b)', r'\1VST3 AU', s))
 
+if has('Tools/PluginScan.cpp'):   # FH Ensemble Player: das Suchprogramm gehört auch in die Audio Unit
+    edit(os.path.join(root, 'CMakeLists.txt'), lambda s: s if 'PbEnsemblePlayer_AU' in s else s + """
+add_dependencies(PbEnsemblePlayer_AU FhPluginScan)
+add_custom_command(TARGET PbEnsemblePlayer_AU POST_BUILD
+    COMMAND ${CMAKE_COMMAND} -E make_directory "$<TARGET_BUNDLE_CONTENT_DIR:PbEnsemblePlayer_AU>/Resources"
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different "$<TARGET_FILE:FhPluginScan>" "$<TARGET_BUNDLE_CONTENT_DIR:PbEnsemblePlayer_AU>/Resources/FhPluginScan"
+    VERBATIM)
+""")
+
 if has('Source/PulseAudioDevices.h'):   # Vocal Chain, Audio Splitter
     subprocess.run([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'apps.py'), root], check=True)
 

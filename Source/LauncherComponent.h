@@ -222,6 +222,7 @@ private:
     void redetect (int index);
 
     void install (int index);
+    void installAudioUnit (int index);                                         // "…" › Audio Unit installieren (nur macOS)
     void installStandalone (int index);                                        // "…" › Standalone installieren
     void installParts (int index, std::vector<Installer::PartKind> kinds);
     void uninstallStandalone (int index);

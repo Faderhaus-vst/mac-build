@@ -124,6 +124,12 @@ namespace Installer
     File getDefaultVst3Folder()        { return commonVst3().getChildFile ("Faderhaus"); }
     File getLegacyVst3Folder()       { return commonVst3().getChildFile ("Patchbay"); }
 
+    File getComponentsFolder()
+    {
+        return testRoot != File() ? testRoot.getChildFile ("Components")
+                                  : File::getSpecialLocation (File::userHomeDirectory).getChildFile ("Library/Audio/Plug-Ins/Components");
+    }
+
     File getOldVst3Folder()
     {
         return getProgramsFolder().getChildFile ("Common").getChildFile ("VST3");
@@ -252,6 +258,7 @@ namespace Installer
         {
             case PartKind::app:        return p.app;
             case PartKind::vst3:       return p.vst3;
+            case PartKind::au:         return p.au;
             case PartKind::standalone: break;
         }
 
@@ -261,6 +268,9 @@ namespace Installer
     File getTarget (const Product& p, PartKind kind)
     {
         const auto& part = getPart (p, kind);
+
+        if (kind == PartKind::au)
+            return getComponentsFolder().getChildFile (part.bundle);
 
         const auto adopted = getAdopted (p.id);
 
@@ -374,6 +384,13 @@ namespace Installer
             }
         }
 
+        if (p.au.isUsed())
+            if (const auto bundle = getTarget (p, PartKind::au); bundle.isDirectory())
+            {
+                result.au = true;
+                consider (Platform::getFileVersion (vst3Binary (bundle)));
+            }
+
         if (p.standalone.isUsed())
         {
             const auto exe = getTarget (p, PartKind::standalone);
@@ -423,6 +440,27 @@ namespace Installer
     }
 
     namespace {
+   #if JUCE_MAC
+    Result installAudioUnit (const Product& p, const File& downloaded)
+    {
+        const auto target = getTarget (p, PartKind::au);
+        if (Platform::isFileInUse (vst3Binary (target)))
+            return Result::failure (p.name + L (" ist gerade in einem Programm geladen (Logic, GarageBand ...). Bitte dort schließen und erneut versuchen.", " is currently loaded in another program (Logic, GarageBand ...). Please close it there and try again."));
+
+        const auto temp = makeTempFolder();
+        Result result = Result::failure (L ("Entpacken fehlgeschlagen.", "Unpacking failed."));
+        if (ZipFile (downloaded).getNumEntries() > 0 && Platform::unpack (downloaded, temp))
+        {
+            const auto source = findInside (temp, p.au.bundle, true);
+            result = source == File() ? Result::failure (L ("Im Zip fehlt ", "The zip is missing ") + p.au.bundle + ".")
+                                      : replaceWith (target, source);
+        }
+        temp.deleteRecursively();
+        return result;
+    }
+
+   #endif
+
     Result installPart (const Product& p, PartKind kind, const File& downloaded)
     {
         const auto& part = getPart (p, kind);
@@ -430,6 +468,11 @@ namespace Installer
 
         if (! downloaded.existsAsFile())
             return Result::failure (L ("Download fehlt.", "Download missing."));
+
+       #if JUCE_MAC
+        if (kind == PartKind::au)
+            return installAudioUnit (p, downloaded);
+       #endif
 
         // VST3-Ordner beim ersten Mal mit Admin-Freigabe anlegen (übernommen: dort, wo es liegt)
         if (kind == PartKind::vst3 && isAdopted (p, kind))
@@ -538,7 +581,7 @@ namespace Installer
 
     Result uninstall (const Product& p)
     {
-        return uninstallParts (p, { PartKind::app, PartKind::vst3, PartKind::standalone });
+        return uninstallParts (p, { PartKind::app, PartKind::vst3, PartKind::standalone, PartKind::au });
     }
 
     Result uninstallParts (const Product& p, std::vector<PartKind> kinds)
@@ -556,8 +599,7 @@ namespace Installer
             if (! target.exists())
                 continue;
 
-            const auto inUse = kind == PartKind::vst3 ? Platform::isFileInUse (vst3Binary (target))
-                                                      : Platform::isFileInUse (target);
+            const auto inUse = Platform::isFileInUse (versionFileOf (kind, target));
             if (inUse)
             {
                 problems.add (target.getFileName() + L (" wird gerade benutzt - bitte das Programm schließen.", " is in use - please close the program."));
@@ -577,6 +619,13 @@ namespace Installer
                     problems.add (L ("Konnte nicht entfernen: ", "Could not remove: ") + target.getFullPathName());
                 else if (kind != PartKind::vst3 && target.getParentDirectory().getNumberOfChildFiles (File::findFilesAndDirectories) == 0)
                     target.getParentDirectory().deleteFile();
+                continue;
+            }
+
+            if (kind == PartKind::au)
+            {
+                if (! target.deleteRecursively())
+                    problems.add (L ("Konnte nicht entfernen: ", "Could not remove: ") + target.getFullPathName());
                 continue;
             }
 
@@ -649,7 +698,7 @@ namespace Installer
     void cleanUpLeftovers (const std::vector<Product>& products)
     {
         for (auto& p : products)
-            for (auto kind : { PartKind::app, PartKind::vst3, PartKind::standalone })
+            for (auto kind : { PartKind::app, PartKind::vst3, PartKind::standalone, PartKind::au })
                 if (getPart (p, kind).isUsed())
                 {
                    #if JUCE_MAC
@@ -863,6 +912,7 @@ namespace Installer
         const auto a = getAdopted (p.id);
         return kind == PartKind::vst3 ? a.vst3Folder != File()
              : kind == PartKind::app  ? a.appExe != File()
+             : kind == PartKind::au   ? false
                                       : a.standaloneExe != File();
     }
 
@@ -908,7 +958,7 @@ namespace Installer
 
     File versionFileOf (PartKind kind, const File& location)
     {
-        return kind == PartKind::vst3 ? vst3Binary (location) : location;
+        return kind == PartKind::vst3 || kind == PartKind::au ? vst3Binary (location) : location;
     }
 
     bool isManagedLocation (const Product& p, PartKind kind, const File& f)

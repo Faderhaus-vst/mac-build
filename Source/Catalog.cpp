@@ -95,6 +95,12 @@ namespace Catalog
 
             p.app        = parsePart (v["app"]);
             p.vst3       = parsePart (v["vst3"]);
+            if (Platform::isMac && p.vst3.isUsed())
+            {
+                // Audio Unit: dasselbe Plugin, Dateiname nach fester Regel (Release ohne diese Datei: gibt es dort nur als VST3)
+                p.au.bundle = p.vst3.bundle.upToLastOccurrenceOf (".", false, false) + ".component";
+                p.au.asset = p.vst3.asset.replace (".vst3.zip", ".component.zip", true);
+            }
             p.standalone = parsePart (v["standalone"]);
 
             const bool hasPart = p.app.isUsed() || p.vst3.isUsed() || p.standalone.isUsed();
