@@ -239,8 +239,8 @@
     {
       "id": "microwave",
       "name": "FH Microwave",
-      "description": "Distortion mit sechs Modi in einer Achtziger-Mikrowelle: Clipper, Fast Dist, Tube Amp, Thermal Clip, Blackout, Wavefold.",
-      "description_en": "Distortion with six modes in an eighties microwave: Clipper, Fast Dist, Tube Amp, Thermal Clip, Blackout, Wavefold.",
+      "description": "Distortion mit sechs Modi in einer Achtziger-Mikrowelle: Clipper, Turbo, Tube Amp, Deep Heat, Blackout, Wavefold.",
+      "description_en": "Distortion with six modes in an eighties microwave: Clipper, Turbo, Tube Amp, Deep Heat, Blackout, Wavefold.",
       "repo": "Faderhaus-vst/fh-microwave",
       "category": "Verzerrung",
       "collections": [
