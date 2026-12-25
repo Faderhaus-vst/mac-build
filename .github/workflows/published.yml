@@ -1,0 +1,31 @@
+# Von Hand: prüft die veröffentlichten Mac-Dateien so, wie die App sie findet (versions.json) und zeigt die Produktseite.
+name: Published
+on:
+  workflow_dispatch:
+    inputs:
+      run: { description: 'App aus diesem Lauf (leer = aus dem Release)', default: '' }
+permissions: { contents: read, actions: read }
+jobs:
+  test:
+    strategy: { fail-fast: false, matrix: { os: [macos-26, macos-15-intel] } }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - if: inputs.run != ''
+        uses: actions/download-artifact@v8
+        with: { name: app, path: got, run-id: '${{ inputs.run }}', github-token: '${{ github.token }}' }
+      - run: python3 mac/fetch-published.py packages
+      - run: |
+          mkdir -p got report
+          [ -f got/Faderhaus-Mac.zip ] || curl -fLo got/Faderhaus-Mac.zip https://github.com/Faderhaus-vst/faderhaus/releases/latest/download/Faderhaus-Mac.zip
+          bash mac/test-app.sh got/Faderhaus-Mac.zip packages report
+      - if: always()
+        run: |
+          ditto -x -k got/Faderhaus-Mac.zip app
+          for p in products notinstalled; do
+            perl -e 'alarm shift; exec @ARGV' 180 app/Faderhaus.app/Contents/MacOS/Faderhaus --snapshot "$PWD/report/$p.png" --page $p --lang en || true
+          done
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with: { name: 'published-${{ matrix.os }}', path: report }
