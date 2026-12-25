@@ -98,5 +98,5 @@ pb-vocal-chopper	FH Vocal Chopper	Faderhaus-vst/fh-vocal-chopper	v0.1.0	{"vst3":
 pb-hue	FH Hue	Faderhaus-vst/fh-hue	v0.1.0	{"vst3": {"asset": "FHHue.vst3.zip", "bundle": "FH Hue.vst3"}}
 pb-viewer	FH Viewer	Faderhaus-vst/fh-viewer	v0.1.1	{"vst3": {"asset": "FHViewer.vst3.zip", "bundle": "FH Viewer.vst3", "oldBundles": ["PB Viewer.vst3"]}}
 pb-oscilloscope	FH Oscilloscope	Faderhaus-vst/fh-oscilloscope	v0.1.0	{"vst3": {"asset": "FHOscilloscope.vst3.zip", "bundle": "FH Oscilloscope.vst3", "oldBundles": ["PB Oscilloscope.vst3"]}}
-pb-visuals	FH Visuals	Faderhaus-vst/fh-visuals	v0.1.1	{"standalone": {"asset": "FHVisuals-Standalone.zip", "folder": "FH Visuals", "exe": "FH Visuals.exe"}, "vst3": {"asset": "FHVisuals.vst3.zip", "bundle": "FH Visuals.vst3"}}
+pb-visuals	FH Visuals	Faderhaus-vst/fh-visuals	v0.1.2	{"standalone": {"asset": "FHVisuals-Standalone.zip", "folder": "FH Visuals", "exe": "FH Visuals.exe"}, "vst3": {"asset": "FHVisuals.vst3.zip", "bundle": "FH Visuals.vst3"}}
 fh-sampler	FH Sampler	Faderhaus-vst/fh-sampler	v1.0.0	{"vst3": {"asset": "FHSampler.vst3.zip", "bundle": "FH Sampler.vst3"}}

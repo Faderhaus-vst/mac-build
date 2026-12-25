@@ -102,9 +102,10 @@ if has('Engine/FhVisEngine.cmake'):   # FH Visuals
             ('target_link_libraries(${target} PRIVATE EGL)', 'target_link_libraries(${target} PRIVATE %s)' % FRAMEWORKS))
     # nie mitten im Zeichnen abschießen: ohne Grafikkarte dauert ein Bild lange, und Aufräumen ohne GL-Kontext stürzt auf dem Mac ab
     # der Katalog lädt im Hintergrund weiter, wenn das Fenster zugeht: er muss die Szenen-Verwaltung am Leben halten
-    replace('Source/VisualsProcessor.h', ('std::unique_ptr<SceneStore> sceneStore;', 'std::shared_ptr<SceneStore> sceneStore;'),
-            ('        SceneStore& store();\n', '        SceneStore& store();\n        std::shared_ptr<SceneStore> sharedStore()   { store(); return sceneStore; }\n'))
-    replace('Source/SceneBrowser.cpp', ('auto* st = &proc.store();', 'auto st = proc.sharedStore();'))
+    if 'runInBackground' not in open(os.path.join(root, 'Engine/Library/SceneStore.h'), encoding='utf8').read():   # ab 0.1.2 im Plugin selbst gelöst
+        replace('Source/VisualsProcessor.h', ('std::unique_ptr<SceneStore> sceneStore;', 'std::shared_ptr<SceneStore> sceneStore;'),
+                ('        SceneStore& store();\n', '        SceneStore& store();\n        std::shared_ptr<SceneStore> sharedStore()   { store(); return sceneStore; }\n'))
+        replace('Source/SceneBrowser.cpp', ('auto* st = &proc.store();', 'auto st = proc.sharedStore();'))
     replace('Source/VisualHost.cpp', ('stopThread (4000);', 'stopThread (30000);'))
     replace('CMakeLists.txt', ('Io/Mp4WriterLinux.cpp)', 'Io/Mp4WriterMac.mm)\n    ' + ARC.strip() % 'Io/Mp4WriterMac.mm'),
             ('Io/LoopbackCaptureLinux.cpp', 'Io/LoopbackCaptureMac.cpp'))

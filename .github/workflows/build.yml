@@ -11,7 +11,7 @@ concurrency:
   group: ${{ github.event_name }}
   cancel-in-progress: ${{ github.event_name == 'push' }}
 env:
-  PROBE: microwave noise-gate pb-bass-control pb-ensemble pb-eq-2 pb-filter pb-key-finder pb-limiter pb-limiter-2 pb-nonlinear-filter pb-phase-distortion pb-rebalance pb-reverb pb-reverb-2 pb-split pb-vintage-limiter pb-vinyl pb-visuals pb-vocal-strip pb-voice-changer vocal-chain  shufflefx
+  PROBE: pb-visuals pb-viewer
   JUCE: d60b7a78030661574a615b586d9325ba7a7fa7dd
 jobs:
   plan:
