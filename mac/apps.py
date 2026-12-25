@@ -43,6 +43,20 @@ with open(os.path.join(HERE, 'files/AppPlatformMac.mm'), encoding='utf8') as f:
     open(os.path.join(root, 'Source/PlatformMac.mm'), 'w', encoding='utf8', newline='\n').write(('#define FH_AUDIO_SPLITTER 1\n' if splitter else '') + text)
 
 edit('Source/Background.h',
+     ('        setIconImage (image, image);' + chr(10), '''       #if JUCE_MAC
+        // Menüleiste: macOS färbt das Symbol selbst und zählt nur die Deckkraft - das helle Zeichen auf dunkler Fläche wird zur Maske
+        juce::Image mask (juce::Image::ARGB, image.getWidth(), image.getHeight(), true);
+        for (int y = 0; y < image.getHeight(); ++y)
+            for (int x = 0; x < image.getWidth(); ++x)
+            {
+                const auto c = image.getPixelAt (x, y);
+                mask.setPixelAt (x, y, juce::Colours::black.withAlpha (juce::jlimit (0.0f, 1.0f, (c.getPerceivedBrightness() - 0.35f) * 2.0f) * c.getFloatAlpha()));
+            }
+        setIconImage (image, mask);
+       #else
+        setIconImage (image, image);
+       #endif
+'''),
      ('#else\n/** Linux: Eintrag', '''#elif JUCE_MAC
 /** macOS: ein LaunchAgent des Benutzers, startet die App beim Anmelden. */
 namespace Autostart

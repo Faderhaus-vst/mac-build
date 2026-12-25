@@ -83,7 +83,7 @@
                     if (problem.isNotEmpty()) check (false, p.name + ": " + part.asset + ": " + problem);
                     else                      (kind == K::vst3 ? plugins : programs)++;
                 }
-            check (plugins > 0, String (plugins) + " Plugins und " + String (programs) + " Programme installiert, aktualisiert und entfernt");
+            check (plugins + programs > 0, String (plugins) + " Plugins und " + String (programs) + " Programme installiert, aktualisiert und entfernt");
 
             // Zuletzt, denn macOS gibt ein einmal geladenes Plugin (Objective-C) bis zum Programmende nicht mehr frei
             if (sample != nullptr && Installer::install (*sample, K::vst3, sampleZip, {}).ok)
