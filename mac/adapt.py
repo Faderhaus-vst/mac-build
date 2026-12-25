@@ -101,6 +101,10 @@ if has('Engine/FhVisEngine.cmake'):   # FH Visuals
             ('"/VideoReaderLinux.cpp")', '"/VideoReaderMac.mm")\n    ' + ARC.strip() % '${FHVIS_ENGINE_DIR}/VideoReaderMac.mm'),
             ('target_link_libraries(${target} PRIVATE EGL)', 'target_link_libraries(${target} PRIVATE %s)' % FRAMEWORKS))
     # nie mitten im Zeichnen abschießen: ohne Grafikkarte dauert ein Bild lange, und Aufräumen ohne GL-Kontext stürzt auf dem Mac ab
+    # der Katalog lädt im Hintergrund weiter, wenn das Fenster zugeht: er muss die Szenen-Verwaltung am Leben halten
+    replace('Source/VisualsProcessor.h', ('std::unique_ptr<SceneStore> sceneStore;', 'std::shared_ptr<SceneStore> sceneStore;'),
+            ('        SceneStore& store();\n', '        SceneStore& store();\n        std::shared_ptr<SceneStore> sharedStore()   { store(); return sceneStore; }\n'))
+    replace('Source/SceneBrowser.cpp', ('auto* st = &proc.store();', 'auto st = proc.sharedStore();'))
     replace('Source/VisualHost.cpp', ('stopThread (4000);', 'stopThread (30000);'))
     replace('CMakeLists.txt', ('Io/Mp4WriterLinux.cpp)', 'Io/Mp4WriterMac.mm)\n    ' + ARC.strip() % 'Io/Mp4WriterMac.mm'),
             ('Io/LoopbackCaptureLinux.cpp', 'Io/LoopbackCaptureMac.cpp'))
@@ -131,6 +135,11 @@ for folder, dirs, files in os.walk(root):
         if name.endswith(('.h', '.cpp')):
             with open(path, encoding='utf8', errors='replace') as f:
                 text = f.read()
+            # Tasten: was unter Windows Strg ist, ist auf dem Mac Cmd (Strg und Klick öffnet dort das Kontextmenü)
+            if re.search(r'isCtrlDown|ctrlModifier|\b(Ctrl|Strg)\b', text):
+                edit(path, lambda s: re.sub(r'\b(Ctrl|Strg)\b', 'Cmd', s.replace('isCtrlDown', 'isCommandDown').replace('ctrlModifier', 'commandModifier')))
+            if name == 'FhPro.cpp' and 'pro::ink (' not in text:   # neue Produkte ohne Linux-Patch
+                edit(path, lambda s: re.sub(r'(\bt\.\w+ = )ink \(', r'\1pro::ink (', s))
             if 'juce::jmax<size_t>' in text:   # auf dem Mac verwechselt der Compiler das mit einer SIMD-Fassung
                 edit(path, lambda s: s.replace('juce::jmax<size_t>', 'std::max<size_t>'))
             if 'shm_open' in text:
