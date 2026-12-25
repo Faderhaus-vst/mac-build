@@ -11,7 +11,7 @@ concurrency:
   group: ${{ github.event_name }}
   cancel-in-progress: ${{ github.event_name == 'push' }}
 env:
-  PROBE: pb-gain fh-oszillo pb-tune pb-match-eq vocal-limiter pb-visuals
+  PROBE: fh-oszillo
   JUCE: d60b7a78030661574a615b586d9325ba7a7fa7dd
 jobs:
   plan:
