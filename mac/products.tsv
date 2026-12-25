@@ -83,10 +83,10 @@ pb-tune	FH Tune	Faderhaus-vst/fh-tune	v0.1.2	{"vst3": {"asset": "FHTune.vst3.zip
 pb-transcribe	FH Transcribe	Faderhaus-vst/fh-transcribe	v0.1.1	{"vst3": {"asset": "FHTranscribe.vst3.zip", "bundle": "FH Transcribe.vst3"}}
 pb-bass-control-2	FH Bass Control 2	Faderhaus-vst/fh-bass-control-2	v0.1.3	{"vst3": {"asset": "FHBassControl2.vst3.zip", "bundle": "FH Bass Control 2.vst3", "oldBundles": ["PB Bass Control 2.vst3"]}}
 pb-clipper-2	FH Clipper 2	Faderhaus-vst/fh-clipper-2	v0.1.2	{"vst3": {"asset": "FHClipper2.vst3.zip", "bundle": "FH Clipper 2.vst3", "oldBundles": ["PB Clipper 2.vst3"]}}
-pb-vocal-strip	FH Vocal Strip	Faderhaus-vst/fh-vocal-strip	v1.0.3	{"vst3": {"asset": "FHVocalStrip.vst3.zip", "bundle": "FH Vocal Strip.vst3", "oldBundles": ["PB Vocal Strip.vst3"]}}
+pb-vocal-strip	FH Vocal Strip	Faderhaus-vst/fh-vocal-strip	v1.0.4	{"vst3": {"asset": "FHVocalStrip.vst3.zip", "bundle": "FH Vocal Strip.vst3", "oldBundles": ["PB Vocal Strip.vst3"]}}
 fh-oszillo	FH Oszillo	Faderhaus-vst/fh-oszillo	v1.0.0	{"vst3": {"asset": "FHOszillo.vst3.zip", "bundle": "FH Oszillo.vst3"}}
 pb-mixer	FH Mixer	Faderhaus-vst/fh-mixer	v0.2.1	{"vst3": {"asset": "FHMixer.vst3.zip", "bundle": "FH Mixer.vst3", "oldBundles": ["PB Mixer.vst3"]}}
-pb-master	FH Master	Faderhaus-vst/fh-master	v0.2.3	{"vst3": {"asset": "FHMaster.vst3.zip", "bundle": "FH Master.vst3", "oldBundles": ["PB Master.vst3"]}}
+pb-master	FH Master	Faderhaus-vst/fh-master	v0.2.4	{"vst3": {"asset": "FHMaster.vst3.zip", "bundle": "FH Master.vst3", "oldBundles": ["PB Master.vst3"]}}
 pb-reverb-3d	FH Reverb 4D	Faderhaus-vst/fh-reverb-4d	v1.6.0	{"vst3": {"asset": "FHReverb4D.vst3.zip", "bundle": "FH Reverb 4D.vst3", "oldBundles": ["PB Reverb 4D.vst3"]}}
 pb-key-finder	FH Key Finder	Faderhaus-vst/fh-key-finder	v0.1.2	{"vst3": {"asset": "FHKeyFinder.vst3.zip", "bundle": "FH Key Finder.vst3", "oldBundles": ["PB Key Finder.vst3"]}}
 pb-vocoder	FH Vocoder	Faderhaus-vst/fh-vocoder	v0.1.0	{"vst3": {"asset": "FHVocoder.vst3.zip", "bundle": "FH Vocoder.vst3", "oldBundles": ["PB Vocoder.vst3"]}}
