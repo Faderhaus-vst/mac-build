@@ -11,10 +11,13 @@ for zip in "$2"/*/*-Mac.component.zip; do
 done
 killall -9 AudioComponentRegistrar 2>/dev/null; sleep 3; auval -a > "$report/auval-liste.txt" 2>&1
 while IFS=$'\t' read -r id path; do
-    code=$(python3 -c "import plistlib,sys; c=plistlib.load(open(sys.argv[1]+'/Contents/Info.plist','rb'))['AudioComponents'][0]; print(c['type'],c['subtype'],c['manufacturer'])" "$path")
-    s=$SECONDS; limit 400 auval -v $code < /dev/null > "$report/$id.auval.txt" 2>&1; x=$?
-    if grep -q "AU VALIDATION SUCCEEDED" "$report/$id.auval.txt"; then echo "ok	$id	$code	auval $((SECONDS-s)) s, $(grep -c WARNING "$report/$id.auval.txt") Warnungen"
-    else echo "FEHLER	$id	$code	auval Exit $x nach $((SECONDS-s)) s: $(grep -iE 'ERROR|FAIL|FATAL' "$report/$id.auval.txt" | head -3 | tr '\n\t' '  ')"; fi
+    while read -r code; do
+        out="$report/$id.${code%% *}.auval.txt"
+        s=$SECONDS; limit 400 auval -v $code < /dev/null > "$out" 2>&1; x=$?
+        if grep -q "AU VALIDATION SUCCEEDED" "$out"; then echo "ok	$id	$code	auval $((SECONDS-s)) s, $(grep -c WARNING "$out") Warnungen"
+        else echo "FEHLER	$id	$code	auval Exit $x nach $((SECONDS-s)) s: $(grep -iE 'ERROR|FAIL|FATAL' "$out" | head -3 | tr '\n\t' '  ')"; fi
+    done < <(python3 -c "import plistlib,sys
+for c in plistlib.load(open(sys.argv[1]+'/Contents/Info.plist','rb'))['AudioComponents']: print(c['type'],c['subtype'],c['manufacturer'])" "$path")
     limit 240 "$host" "$path" "$report/$id-au.png" < /dev/null 2> "$report/$id.err" || echo "FEHLER	$id	Test-Host"
 done < "$list" | tee "$report/ergebnis-au.tsv"
 find ~/Library/Logs/DiagnosticReports -name "*.ips" -newer "$start" -exec cp {} "$report/" \; 2>/dev/null

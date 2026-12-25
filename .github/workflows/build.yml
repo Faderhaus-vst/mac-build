@@ -65,7 +65,7 @@ jobs:
   au:
     needs: [plugins, app]
     if: always() && needs.app.result == 'success'
-    strategy: { fail-fast: false, matrix: { os: [macos-26, macos-15-intel] } }
+    strategy: { fail-fast: false, matrix: { os: [macos-15, macos-15-intel] } }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 240
     steps:

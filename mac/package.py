@@ -35,6 +35,9 @@ problems = []
 jobs = [(kind, part['bundle'] if kind == 'vst3' else part['exe'][:-4] + '.app', asset(part['asset'])) for kind, part in parts.items()]
 jobs += [('au', bundle[:-5] + '.component', name[:-9] + '.component.zip') for kind, bundle, name in jobs if kind == 'vst3']
 AU_CODES = {'MtEq': 'Mteq', 'Rv3D': 'Rv3d'}   # GarageBand verlangt: erster Buchstabe groß, der Rest klein. Nie ändern
+# Effekte mit MIDI-Eingang gibt es doppelt: als normalen Effekt (aufx, Logic gibt ihm kein MIDI) und als "X (MIDI)" (aumf, in Logic
+# im Instrument-Slot unter "AU MIDI-controlled Effects", Ton über Side Chain). Derselbe Code, nur zwei Einträge.
+MIDI_EFFECTS = {'pb-bass-control-2', 'pb-geode', 'pb-harmonizer', 'pb-hue', 'pb-kick-duck', 'pb-talk-box', 'pb-tune', 'pb-visuals', 'pb-vocoder'}
 for kind, bundle, zip_name in jobs:
     source = find(bundle)
     if source is None:
@@ -58,6 +61,11 @@ for kind, bundle, zip_name in jobs:
         if kind == 'au':
             component = info['AudioComponents'][0]
             component['subtype'] = AU_CODES.get(component['subtype'], component['subtype'])
+            if component['type'] == 'aumf' and pid not in MIDI_EFFECTS:
+                problems.append(f'{bundle}: MIDI-Effekt fehlt in MIDI_EFFECTS')
+            if pid in MIDI_EFFECTS:
+                component['type'] = 'aufx'
+                info['AudioComponents'] = [component, dict(component, type='aumf', name=component['name'] + ' (MIDI)')]
             for code in (component['subtype'], component['manufacturer']):
                 if len(code) != 4 or not code[0].isupper() or code[1:] != code[1:].lower():
                     problems.append(f'{bundle}: Kennung {code} geht in GarageBand nicht')
