@@ -26,6 +26,7 @@ sox -n -r 48000 -c 2 -b 16 "$work/ton.wav" synth 240 sine 440 vol 0.3
 sox -q "$work/ton.wav" -t coreaudio "BlackHole 2ch" & tone=$!
 sleep 2; record "BlackHole 2ch" "$work/selbst.wav" 3; m=($(measure "$work/selbst.wav"))
 check "$(awk -v r="${m[0]}" 'BEGIN{print (r > 0.1)}')" "Messung selbst funktioniert (Pegel ${m[0]}, ${m[1]} Hz)"
+if [ $failed = 1 ]; then echo "Auf diesem Rechner lässt sich kein Ton messen, Tontest entfällt."; kill $tone; mv "$report/ton.txt" "$report/ton-nicht-messbar.txt"; exit 0; fi
 
 # Mikrofon-Freigabe für die Testkopien eintragen (sonst wartet macOS auf einen Klick); nur auf dem Wegwerf-Rechner
 allow() {
@@ -42,6 +43,11 @@ run() {   # <Name> <Zip> <Bild>
     m=($(measure "$work/$3.wav"))
     check "$(awk -v r="${m[0]}" -v f="${m[1]}" 'BEGIN{print (r > 0.02 && f > 430 && f < 450)}')" "$1: Ton kommt durch (Pegel ${m[0]}, ${m[1]} Hz)"
     check "$([ "${m[2]}" = 0 ] && echo 1)" "$1: keine Aussetzer (${m[2]})"
+    # noch zweimal, dazwischen die Gegenprobe ohne App: stockt der Rechner selbst?
+    for i in 2 3; do
+        record "BlackHole 2ch" "$work/gegen.wav" 6; g=($(measure "$work/gegen.wav")); record "BlackHole 16ch" "$work/$3.wav" 6; m=($(measure "$work/$3.wav"))
+        echo "[INFO] $1, Messung $i: ${m[2]} Aussetzer, ohne App ${g[2]}" | tee -a "$report/ton.txt"
+    done
     "$work/$3/$1.app/Contents/MacOS/$1" --quit & sleep 8
     check "$(pgrep -xq "$1" || echo 1)" "$1 beendet sich sauber"; pkill -x "$1"
 }

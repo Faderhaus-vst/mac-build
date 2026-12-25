@@ -22,5 +22,10 @@ jobs:
           [ -z "$IDS" ] || for d in packages/*; do case " $IDS " in *" $(basename "$d") "*) ;; *) rm -r "$d" ;; esac; done
           bash mac/check-products.sh PluginCheck.app/Contents/MacOS/PluginCheck packages report
       - if: always()
+        run: bash mac/test-app.sh got/app/Faderhaus-Mac.zip packages report
+      - if: always()
+        timeout-minutes: 25
+        run: bash mac/test-audio.sh packages report
+      - if: always()
         uses: actions/upload-artifact@v7
         with: { name: 'report-${{ matrix.os }}', path: report }
