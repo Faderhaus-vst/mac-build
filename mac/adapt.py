@@ -152,6 +152,11 @@ for folder, dirs, files in os.walk(root):
             if name == 'PluginBrowser.cpp':
                 edit(path, lambda s: s.replace('JUCE_LINUX ? "*.vst3;*.so"', 'JUCE_MAC ? "*.vst3;*.vst" : JUCE_LINUX ? "*.vst3;*.so"'))
 
+# Audio Units für Logic und GarageBand zusätzlich zum VST3 (Vorlagen: PbKit.cmake und die Produkte mit eigenem juce_add_plugin)
+for path in ('kit/PbKit.cmake', 'CMakeLists.txt'):
+    if has(path) and 'juce_add_plugin' in open(os.path.join(root, path), encoding='utf8').read():
+        edit(os.path.join(root, path), lambda s: re.sub(r'(FORMATS\s+|pb_formats )VST3(?!\s+AU\b)', r'\1VST3 AU', s))
+
 if has('Source/PulseAudioDevices.h'):   # Vocal Chain, Audio Splitter
     subprocess.run([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'apps.py'), root], check=True)
 

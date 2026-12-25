@@ -52,10 +52,10 @@ neighbour() {   # <id> <Ordner>: angepasster Quellcode eines anderen Produkts
         && python3 "$here/adapt.py" "$2" && touch "$2/.ok"; } >> "$l.get" 2>&1 || echo "Nachbar $1 fehlt" | tee -a "$l.get"
 }
 
-# Plugins zeigen nach außen nur ihre drei VST3-Einstiege. Sonst legt macOS gleichnamige JUCE-Funktionen aus Host und anderen
+# Plugins zeigen nach außen nur ihre drei VST3-Einstiege bzw. den einen der Audio Unit. Sonst legt macOS gleichnamige JUCE-Funktionen aus Host und anderen
 # Plugins zusammen; gibt dann eines den leeren Text des anderen frei, stürzt der Host ab (so bei FH Viewer und FH Visuals).
 # Mit Platzhalter, weil Microwave auch CLAP und AU baut: ein fehlender fester Name wäre dort ein Fehler beim Linken.
-exports="-Wl,-exported_symbol,_GetPluginFactor* -Wl,-exported_symbol,_bundleEntr* -Wl,-exported_symbol,_bundleExi* -Wl,-exported_symbol,_clap_entr*"
+exports="-Wl,-exported_symbol,_GetPluginFactor* -Wl,-exported_symbol,_bundleEntr* -Wl,-exported_symbol,_bundleExi* -Wl,-exported_symbol,_clap_entr* -Wl,-exported_symbol,_*AUFactor*"
 
 failed=0
 for id in "$@"; do

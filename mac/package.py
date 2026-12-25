@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Signiert und packt ein gebautes Produkt wie im Release: package.py <products.tsv> <id> <Build-Ordner> <Ziel>
-VST3:       <Name>-Mac.vst3.zip mit <Bundle>.vst3/     Programme: <Name>-Standalone-Mac.zip bzw. <Name>-Mac.zip mit <Name>.app/
+VST3:       <Name>-Mac.vst3.zip mit <Bundle>.vst3/, dazu die Audio Unit als <Name>-Mac.component.zip mit <Bundle>.component/
+    Programme: <Name>-Standalone-Mac.zip bzw. <Name>-Mac.zip mit <Name>.app/
 Namen nach derselben Regel wie Platform::assetName in der App. Prüft Version, beide Architekturen und Signatur."""
 import json, os, plistlib, shutil, subprocess, sys, tempfile
 
@@ -31,8 +32,10 @@ def sign(path):
 
 os.makedirs(os.path.join(target, pid), exist_ok=True)
 problems = []
-for kind, part in parts.items():
-    bundle = part['bundle'] if kind == 'vst3' else part['exe'][:-4] + '.app'
+jobs = [(kind, part['bundle'] if kind == 'vst3' else part['exe'][:-4] + '.app', asset(part['asset'])) for kind, part in parts.items()]
+jobs += [('au', bundle[:-5] + '.component', name[:-9] + '.component.zip') for kind, bundle, name in jobs if kind == 'vst3']
+AU_CODES = {'MtEq': 'Mteq', 'Rv3D': 'Rv3d'}   # GarageBand verlangt: erster Buchstabe groß, der Rest klein. Nie ändern
+for kind, bundle, zip_name in jobs:
     source = find(bundle)
     if source is None:
         problems.append(f'{bundle} fehlt'); continue
@@ -52,9 +55,20 @@ for kind, part in parts.items():
             names = {l.split()[-1] for l in subprocess.run(['nm', '-gU', binary], check=True, capture_output=True, text=True).stdout.splitlines() if len(l.split()) == 3}
             if names != {'_GetPluginFactory', '_bundleEntry', '_bundleExit'}:
                 problems.append(f'{bundle}: {len(names)} sichtbare Namen, z. B. {sorted(names)[:4]}')
+        if kind == 'au':
+            component = info['AudioComponents'][0]
+            component['subtype'] = AU_CODES.get(component['subtype'], component['subtype'])
+            for code in (component['subtype'], component['manufacturer']):
+                if len(code) != 4 or not code[0].isupper() or code[1:] != code[1:].lower():
+                    problems.append(f'{bundle}: Kennung {code} geht in GarageBand nicht')
+            plistlib.dump(info, open(os.path.join(copy, 'Contents/Info.plist'), 'wb'))
+            names = {l.split()[-1] for l in subprocess.run(['nm', '-gU', binary], check=True, capture_output=True, text=True).stdout.splitlines() if len(l.split()) == 3}
+            if '_' + component['factoryFunction'] not in names or any(not n.endswith('AUFactory') for n in names):
+                problems.append(f'{bundle}: sichtbare Namen {sorted(names)[:4]}')
+            print(component['type'], component['subtype'], component['manufacturer'], component['name'])
         subprocess.run(['strip', '-x', binary], check=True)
         sign(copy)
-        zipped = os.path.join(target, pid, asset(part['asset']))
+        zipped = os.path.join(target, pid, zip_name)
         if os.path.exists(zipped):
             os.remove(zipped)
         subprocess.run(['ditto', '-c', '-k', '--norsrc', '--keepParent', copy, zipped], check=True)

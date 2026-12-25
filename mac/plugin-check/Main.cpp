@@ -26,7 +26,14 @@ public:
         picture = args.size() > 1 ? File (args[1].unquoted()) : File();
         name = bundle.getFileName();
 
-        VST3PluginFormat format;
+        std::unique_ptr<AudioPluginFormat> owned;
+       #if JUCE_MAC
+        if (bundle.hasFileExtension (".component"))   // Audio Unit: muss dafür im Components-Ordner liegen
+            owned = std::make_unique<AudioUnitPluginFormat>();
+        else
+       #endif
+            owned = std::make_unique<VST3PluginFormat>();
+        auto& format = *owned;
         OwnedArray<PluginDescription> found;
         format.findAllTypesForFile (found, bundle.getFullPathName());
         if (found.isEmpty()) return end ("wird nicht erkannt");
