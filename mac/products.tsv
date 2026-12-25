@@ -91,6 +91,7 @@ pb-reverb-3d	FH Reverb 4D	Faderhaus-vst/fh-reverb-4d	v1.6.0	{"vst3": {"asset": "
 pb-key-finder	FH Key Finder	Faderhaus-vst/fh-key-finder	v0.1.2	{"vst3": {"asset": "FHKeyFinder.vst3.zip", "bundle": "FH Key Finder.vst3", "oldBundles": ["PB Key Finder.vst3"]}}
 pb-vocoder	FH Vocoder	Faderhaus-vst/fh-vocoder	v0.1.0	{"vst3": {"asset": "FHVocoder.vst3.zip", "bundle": "FH Vocoder.vst3", "oldBundles": ["PB Vocoder.vst3"]}}
 pb-talk-box	FH Talk Box	Faderhaus-vst/fh-talk-box	v0.1.0	{"vst3": {"asset": "FHTalkBox.vst3.zip", "bundle": "FH Talk Box.vst3", "oldBundles": ["PB Talk Box.vst3"]}}
+pb-geode	FH Geode	Faderhaus-vst/fh-geode	v0.1.0	{"vst3": {"asset": "FHGeode.vst3.zip", "bundle": "FH Geode.vst3"}}
 pb-harmonizer	FH Harmonizer	Faderhaus-vst/fh-harmonizer	v0.1.0	{"vst3": {"asset": "FHHarmonizer.vst3.zip", "bundle": "FH Harmonizer.vst3", "oldBundles": ["PB Harmonizer.vst3"]}}
 pb-voice-changer	FH Voice Changer	Faderhaus-vst/fh-voice-changer	v0.1.0	{"vst3": {"asset": "FHVoiceChanger.vst3.zip", "bundle": "FH Voice Changer.vst3", "oldBundles": ["PB Voice Changer.vst3"]}}
 pb-vocal-chopper	FH Vocal Chopper	Faderhaus-vst/fh-vocal-chopper	v0.1.0	{"vst3": {"asset": "FHVocalChopper.vst3.zip", "bundle": "FH Vocal Chopper.vst3", "oldBundles": ["PB Vocal Chopper.vst3"]}}

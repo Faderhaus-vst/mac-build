@@ -48,6 +48,10 @@ for kind, part in parts.items():
         archs = subprocess.run(['lipo', '-archs', binary], check=True, capture_output=True, text=True).stdout.split()
         if sorted(archs) != ['arm64', 'x86_64']:
             problems.append(f'{bundle}: nur {archs}')
+        if kind == 'vst3':   # siehe build-products.sh: mehr als die drei Einstiege darf ein Plugin nicht zeigen
+            names = {l.split()[-1] for l in subprocess.run(['nm', '-gU', binary], check=True, capture_output=True, text=True).stdout.splitlines() if len(l.split()) == 3}
+            if names != {'_GetPluginFactory', '_bundleEntry', '_bundleExit'}:
+                problems.append(f'{bundle}: {len(names)} sichtbare Namen, z. B. {sorted(names)[:4]}')
         subprocess.run(['strip', '-x', binary], check=True)
         sign(copy)
         zipped = os.path.join(target, pid, asset(part['asset']))
