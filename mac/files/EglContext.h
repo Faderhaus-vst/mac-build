@@ -11,6 +11,7 @@
 #include <OpenGL/CGLCurrent.h>
 #include <OpenGL/CGLTypes.h>
 #include <OpenGL/OpenGL.h>
+#include <cstdlib>
 
 namespace   // je Quelldatei eigen: FH Viewer nutzt beide Fassungen in einem Programm
 {
@@ -26,11 +27,15 @@ struct EglContext
         destroy();
        #ifdef FH_GL_LEGACY
         const CGLOpenGLProfile profiles[] = { kCGLOGLPVersion_Legacy };
+        const bool software = true;
        #else
         const CGLOpenGLProfile profiles[] = { kCGLOGLPVersion_GL4_Core, kCGLOGLPVersion_GL3_Core };
+        // Ohne Grafikkarte (virtuelle Rechner) dauert ein Bild der Szenen eine halbe Minute und die DAW hinge beim Schließen:
+        // dann lieber eine Meldung. Für die Prüfungen auf dem Bau-Rechner lässt sich das umgehen.
+        const bool software = std::getenv ("FHVIS_ALLOW_SOFTWARE_GL") != nullptr;
        #endif
         for (auto profile : profiles)
-            for (int accelerated = 1; accelerated >= 0 && context == nullptr; --accelerated)   // zuletzt auch ohne Grafikkarte
+            for (int accelerated = 1; accelerated >= (software ? 0 : 1) && context == nullptr; --accelerated)   // zuletzt auch ohne Grafikkarte
             {
                 CGLPixelFormatAttribute attributes[12];
                 int n = 0;
