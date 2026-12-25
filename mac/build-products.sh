@@ -54,7 +54,8 @@ neighbour() {   # <id> <Ordner>: angepasster Quellcode eines anderen Produkts
 
 # Plugins zeigen nach außen nur ihre drei VST3-Einstiege. Sonst legt macOS gleichnamige JUCE-Funktionen aus Host und anderen
 # Plugins zusammen; gibt dann eines den leeren Text des anderen frei, stürzt der Host ab (so bei FH Viewer und FH Visuals).
-exports="-Wl,-exported_symbol,_GetPluginFactory -Wl,-exported_symbol,_bundleEntry -Wl,-exported_symbol,_bundleExit"
+# Mit Platzhalter, weil Microwave auch CLAP und AU baut: ein fehlender fester Name wäre dort ein Fehler beim Linken.
+exports="-Wl,-exported_symbol,_GetPluginFactor* -Wl,-exported_symbol,_bundleEntr* -Wl,-exported_symbol,_bundleExi* -Wl,-exported_symbol,_clap_entr*"
 
 failed=0
 for id in "$@"; do

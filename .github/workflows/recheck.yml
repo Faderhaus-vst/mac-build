@@ -1,0 +1,26 @@
+# Von Hand: lädt die Plugins eines früheren Laufs noch einmal im Test-Host, ohne neu zu bauen.
+name: Recheck
+on:
+  workflow_dispatch:
+    inputs:
+      run: { description: 'Nummer des Laufs', required: true }
+      os: { description: 'Rechner als JSON-Liste', default: '["macos-26","macos-15-intel"]' }
+      ids: { description: 'nur diese Produkte (leer = alle)', default: '' }
+permissions: { contents: read, actions: read }
+jobs:
+  test:
+    strategy: { fail-fast: false, matrix: { os: '${{ fromJson(inputs.os) }}' } }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with: { path: got, run-id: '${{ inputs.run }}', github-token: '${{ github.token }}' }
+      - env: { IDS: '${{ inputs.ids }}' }
+        run: |
+          mkdir -p packages; cp -R got/plugins-*/* packages/; ditto -x -k got/app/PluginCheck.zip .
+          [ -z "$IDS" ] || for d in packages/*; do case " $IDS " in *" $(basename "$d") "*) ;; *) rm -r "$d" ;; esac; done
+          bash mac/check-products.sh PluginCheck.app/Contents/MacOS/PluginCheck packages report
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with: { name: 'report-${{ matrix.os }}', path: report }
