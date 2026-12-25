@@ -4,6 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       ids: { description: 'Produkte (Leerzeichen)', required: true }
+      how: { description: 'DEBUG_HOST oder DEBUG_ASAN', default: DEBUG_HOST }
 permissions: { contents: read }
 jobs:
   asan:
@@ -11,8 +12,8 @@ jobs:
     timeout-minutes: 120
     steps:
       - uses: actions/checkout@v7
-      - env: { IDS: '${{ inputs.ids }}', DEBUG_ASAN: '1' }
-        run: bash mac/build-products.sh mac/products.tsv work $IDS || true
+      - env: { IDS: '${{ inputs.ids }}', HOW: '${{ inputs.how }}' }
+        run: env "$HOW=1" bash mac/build-products.sh mac/products.tsv work $IDS || true
       - if: always()
         uses: actions/upload-artifact@v7
         with: { name: log, path: work/log }

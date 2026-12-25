@@ -21,21 +21,29 @@ print('%.4f %d %d' % (rms, round(up * w.getframerate() / max(1, len(d))), sum(1 
 P
 }
 record() { limit $(( $3 + 10 )) sox -q -t coreaudio "$1" -b 16 -c 2 "$2" trim 0 "$3"; }
-swift "$here/default-device.swift" input "BlackHole 2ch"; check $([ $? = 0 ] && echo 1) "BlackHole ist da und Standard-Eingang"
+swift "$here/default-device.swift" input "BlackHole 2ch"; check "$([ $? = 0 ] && echo 1)" "BlackHole ist da und Standard-Eingang"
 sox -n -r 48000 -c 2 -b 16 "$work/ton.wav" synth 240 sine 440 vol 0.3
 sox -q "$work/ton.wav" -t coreaudio "BlackHole 2ch" & tone=$!
 sleep 2; record "BlackHole 2ch" "$work/selbst.wav" 3; m=($(measure "$work/selbst.wav"))
-check $(awk -v r="${m[0]}" 'BEGIN{print (r > 0.1)}') "Messung selbst funktioniert (Pegel ${m[0]}, ${m[1]} Hz)"
+check "$(awk -v r="${m[0]}" 'BEGIN{print (r > 0.1)}')" "Messung selbst funktioniert (Pegel ${m[0]}, ${m[1]} Hz)"
+
+# Mikrofon-Freigabe für die Testkopien eintragen (sonst wartet macOS auf einen Klick); nur auf dem Wegwerf-Rechner
+allow() {
+    for db in "$HOME/Library/Application Support/com.apple.TCC/TCC.db" "/Library/Application Support/com.apple.TCC/TCC.db"; do
+        sudo sqlite3 "$db" "INSERT OR REPLACE INTO access (service, client, client_type, auth_value, auth_reason, auth_version, indirect_object_identifier, flags) VALUES ('kTCCServiceMicrophone', '$1', 0, 2, 2, 1, 'UNUSED', 0);" || echo "Freigabe ging nicht: $db"
+    done
+}
+allow com.faderhaus.audiosplitter; allow com.faderhaus.vocalchain; sudo killall tccd 2>/dev/null; sleep 2
 
 run() {   # <Name> <Zip> <Bild>
     ditto -x -k "$2" "$work/$3"; open "$work/$3/$1.app"; sleep 12
-    check $(pgrep -xq "$1" && echo 1) "$1 läuft"
+    check "$(pgrep -xq "$1" && echo 1)" "$1 läuft"
     record "BlackHole 16ch" "$work/$3.wav" 6; screencapture -x "$report/$3.png"
     m=($(measure "$work/$3.wav"))
-    check $(awk -v r="${m[0]}" -v f="${m[1]}" 'BEGIN{print (r > 0.02 && f > 430 && f < 450)}') "$1: Ton kommt durch (Pegel ${m[0]}, ${m[1]} Hz)"
-    check $([ "${m[2]}" = 0 ] && echo 1) "$1: keine Aussetzer (${m[2]})"
+    check "$(awk -v r="${m[0]}" -v f="${m[1]}" 'BEGIN{print (r > 0.02 && f > 430 && f < 450)}')" "$1: Ton kommt durch (Pegel ${m[0]}, ${m[1]} Hz)"
+    check "$([ "${m[2]}" = 0 ] && echo 1)" "$1: keine Aussetzer (${m[2]})"
     "$work/$3/$1.app/Contents/MacOS/$1" --quit & sleep 8
-    check $(pgrep -xq "$1" || echo 1) "$1 beendet sich sauber"; pkill -x "$1"
+    check "$(pgrep -xq "$1" || echo 1)" "$1 beendet sich sauber"; pkill -x "$1"
 }
 if [ -f "$packages/audio-splitter/AudioSplitter-Mac.zip" ]; then
     d="$HOME/Library/Application Support/AudioSplitter"; mkdir -p "$d"

@@ -11,7 +11,7 @@ concurrency:
   group: ${{ github.event_name }}
   cancel-in-progress: ${{ github.event_name == 'push' }}
 env:
-  PROBE: vocal-chain audio-splitter fl-updater pb-master shufflefx
+  PROBE: vocal-chain audio-splitter
   JUCE: d60b7a78030661574a615b586d9325ba7a7fa7dd
 jobs:
   plan:

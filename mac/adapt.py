@@ -100,6 +100,8 @@ if has('Engine/FhVisEngine.cmake'):   # FH Visuals
     replace('Engine/FhVisEngine.cmake',
             ('"/VideoReaderLinux.cpp")', '"/VideoReaderMac.mm")\n    ' + ARC.strip() % '${FHVIS_ENGINE_DIR}/VideoReaderMac.mm'),
             ('target_link_libraries(${target} PRIVATE EGL)', 'target_link_libraries(${target} PRIVATE %s)' % FRAMEWORKS))
+    # nie mitten im Zeichnen abschießen: ohne Grafikkarte dauert ein Bild lange, und Aufräumen ohne GL-Kontext stürzt auf dem Mac ab
+    replace('Source/VisualHost.cpp', ('stopThread (4000);', 'stopThread (30000);'))
     replace('CMakeLists.txt', ('Io/Mp4WriterLinux.cpp)', 'Io/Mp4WriterMac.mm)\n    ' + ARC.strip() % 'Io/Mp4WriterMac.mm'),
             ('Io/LoopbackCaptureLinux.cpp', 'Io/LoopbackCaptureMac.cpp'))
 if has('Source/VisualsBridge.cpp'):   # FH Viewer: GLSL 1.20, also ein Kontext mit OpenGL 2.1

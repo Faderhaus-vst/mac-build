@@ -107,6 +107,16 @@ P
         esac
     fi
 
+    if [ $r = ok ] && [ -n "$DEBUG_HOST" ]; then   # wie im Release, aber mit Namen im Absturzbericht, im Test-Host geladen
+        cmake -S "$s" -B "$b" -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_DEPLOYMENT_TARGET=11.0 -DCMAKE_CXX_FLAGS=-g1 -DCMAKE_OBJCXX_FLAGS=-g1 "${extra[@]}" > "$l.cfg" 2>&1
+        ninja -C "$b" -k 0 > "$l.build" 2>&1; tail -2 "$l.build"
+        host="$work/host"; [ -d "$host" ] || { cmake -S "$here/plugin-check" -B "$host" -G Ninja -DJUCE_DIR="$(get_juce d60b7a78030661574a615b586d9325ba7a7fa7dd)" -DCMAKE_BUILD_TYPE=Release && cmake --build "$host"; } > "$work/log/host.txt" 2>&1
+        p=$(find "$b" -name "*.vst3" -type d | head -1)
+        MallocStackLogging=0 perl -e 'alarm shift; exec @ARGV' 200 "$host/PluginCheck_artefacts/Release/PluginCheck.app/Contents/MacOS/PluginCheck" "$p" "$work/log/$id.png" 2>&1 | tail -20
+        sleep 15; ls ~/Library/Logs/DiagnosticReports; cp ~/Library/Logs/DiagnosticReports/*.ips "$work/log/" 2>/dev/null
+        t=$(find "$b" -type f -name "*PluginTest" -perm +111 | head -1); [ -n "$t" ] && script -q "$l.plugintest.txt" perl -e 'alarm shift; exec @ARGV' 900 "$t" > /dev/null; tail -4 "$l.plugintest.txt"
+        rm -rf "$b"; echo "::endgroup::"; continue
+    fi
     if [ $r = ok ] && [ -n "$DEBUG_ASAN" ]; then
         cmake -S "$s" -B "$b" -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_DEPLOYMENT_TARGET=11.0 "-DCMAKE_CXX_FLAGS=-fsanitize=address -g1 -O1 -fno-omit-frame-pointer"               "-DCMAKE_OBJCXX_FLAGS=-fsanitize=address -g1 -O1" -DCMAKE_EXE_LINKER_FLAGS=-fsanitize=address -DCMAKE_MODULE_LINKER_FLAGS=-fsanitize=address "${extra[@]}" > "$l.cfg" 2>&1
         ninja -C "$b" -t targets all | grep -oE "^[A-Za-z0-9]*(EditorSnapshot|PluginTest):" | tr -d : | sort -u > "$work/ziele.txt"; cat "$work/ziele.txt"
