@@ -76,6 +76,14 @@
       "order": 10,
       "description": "Eigenständige Programme neben der DAW: Vocal Chain, Audio Splitter und Critter Band.",
       "description_en": "Standalone programs next to your DAW: Vocal Chain, Audio Splitter and Critter Band."
+    },
+    {
+      "id": "visualize",
+      "name": "Visualize",
+      "name_en": "Visualize",
+      "order": 11,
+      "description": "Musik zum Anschauen: FH Viewer zeigt Wellenform und Video-Looks, FH Oscilloscope zeichnet wie ein Röhren-Oszilloskop, FH Visuals macht Visuals für DJs, VJs und Musikvideos.",
+      "description_en": "Music to look at: FH Viewer shows waveforms and video looks, FH Oscilloscope draws like an analog tube scope, FH Visuals makes visuals for DJs, VJs and music videos."
     }
   ],
   "categories": [
@@ -136,25 +144,11 @@
       "order": 8
     },
     {
-      "key": "synth",
-      "name": "Synthesizer",
-      "name_en": "Synthesizers",
+      "key": "instruments",
+      "name": "Instrumente",
+      "name_en": "Instruments",
       "flFolder": "",
       "order": 9
-    },
-    {
-      "key": "sampler",
-      "name": "Sampler",
-      "name_en": "Samplers",
-      "flFolder": "",
-      "order": 10
-    },
-    {
-      "key": "orchestra",
-      "name": "Orchester",
-      "name_en": "Orchestra",
-      "flFolder": "",
-      "order": 11
     }
   ],
   "products": [
@@ -334,7 +328,7 @@
       "description": "Programm neben deiner DAW, das sie wie ein MIDI-Keyboard spielt: Sing ins Mikro, Hummingbird macht die Melodie, Bee passende Akkorde und Frog aus Beatbox Kick, Snare und Hi-Hat. Mit Edit-Modus, Piano-Roll und MIDI-Export.",
       "description_en": "A program next to your DAW that plays it like a MIDI keyboard: sing into the mic and Hummingbird plays the melody, Bee matching chords and Frog turns beatbox into kick, snare and hi-hat. With edit mode, piano roll and MIDI export.",
       "repo": "Faderhaus-vst/critter-band",
-      "category": "Werkzeuge & Apps",
+      "category": "Instrumente",
       "collections": [
         "instruments",
         "apps"
@@ -2003,7 +1997,7 @@
       "description": "Wavetable-Synth: drei Oszillatoren mit je zwei Warps und 60 eigenen Wavetables, zwei Filter mit 36 Typen, 10 zeichenbare LFOs, Modulation per Kabel, Effekt-Rack mit zwei Bussen und 21 Presets.",
       "description_en": "Wavetable synth: three oscillators with two warps each and 60 original wavetables, two filters with 36 types, 10 drawable LFOs, drag-and-drop modulation, effect rack with two buses and 21 presets.",
       "repo": "Faderhaus-vst/fh-oszillo",
-      "category": "Synthesizer",
+      "category": "Instrumente",
       "collections": [
         "instruments"
       ],
@@ -2021,7 +2015,7 @@
       "description": "Sample-Instrument: zwei Sound-Dateien auf neun Arten zu einem neuen Klang verbinden (Mix, Ring, Vocoder, Morph …), mit Filter, Hüllkurven, LFOs, Gate-Modus und Export als WAV.",
       "description_en": "Sample instrument: blend two sound files in nine ways into a new sound (mix, ring, vocoder, morph …), with filter, envelopes, LFOs, gate mode and WAV export.",
       "repo": "Faderhaus-vst/fh-mixer",
-      "category": "Werkzeuge & Apps",
+      "category": "Instrumente",
       "collections": [
         "instruments"
       ],
@@ -2311,7 +2305,7 @@
       "description": "Sampler: Song oder Loop laden, Tonart und Tempo werden erkannt, automatisch in 16 oder 32 Pads geschnitten und per MIDI gespielt – Taktraster mit Einrasten (Strg), Time-Stretch mit Tempo-Sync, Stems per KI (Demucs) und Pads als WAV ziehen.",
       "description_en": "Sampler: load a song or loop, key and tempo are detected, it is chopped into 16 or 32 pads you play via MIDI – bar grid with snapping (Ctrl), time-stretch with tempo sync, AI stems (Demucs) and drag pads out as WAV.",
       "repo": "Faderhaus-vst/fh-sampler",
-      "category": "Sampler",
+      "category": "Instrumente",
       "collections": [
         "instruments"
       ],
@@ -2329,7 +2323,7 @@
       "description": "Orchester-Player: bis zu 12 Samples oder VST3-Instrumente an einer MIDI-Spur, verteilt auf einer 3D-Bühne in 7 Sälen und 4 Aufstellungen – mit Humanize, Enthallen je Klang und mehreren Playern, die als ein Ensemble zusammenspielen.",
       "description_en": "Orchestra player: up to 12 samples or VST3 instruments on one MIDI track, seated on a 3D stage in 7 halls and 4 seating plans – with humanize, de-reverb per sound and several players that perform as one ensemble.",
       "repo": "Faderhaus-vst/fh-ensemble-player",
-      "category": "Orchester",
+      "category": "Instrumente",
       "collections": [
         "instruments"
       ],

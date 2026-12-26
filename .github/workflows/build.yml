@@ -6,6 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       ids: { description: 'Produkte (Leerzeichen), leer = Probe', required: false, default: '' }
+      ref: { description: 'Zweig statt Tag (nur mit einem Produkt)', required: false, default: '' }
 permissions: { contents: read }
 concurrency:
   group: ${{ github.event_name }}
@@ -36,7 +37,7 @@ jobs:
           mkdir -p "$HOME/bin" && tar -xzf ccache.tgz -C "$HOME/bin" --strip-components 1 && echo "$HOME/bin" >> "$GITHUB_PATH"
       - uses: actions/cache/restore@v6
         with: { path: work/ccache, key: 'ccache15-${{ strategy.job-index }}-${{ github.run_id }}', restore-keys: 'ccache15-' }
-      - env: { GROUP: '${{ matrix.group }}', MAX_SECONDS: 17000 }   # danach kein neues Produkt mehr, damit Ergebnisse gesichert werden
+      - env: { GROUP: '${{ matrix.group }}', REF: '${{ inputs.ref }}', MAX_SECONDS: 17000 }   # danach kein neues Produkt mehr, damit Ergebnisse gesichert werden
         timeout-minutes: 325
         run: bash mac/build-products.sh mac/products.tsv work $GROUP
       - if: always()

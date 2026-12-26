@@ -100,4 +100,4 @@ pb-viewer	FH Viewer	Faderhaus-vst/fh-viewer	v0.1.1	{"vst3": {"asset": "FHViewer.
 pb-oscilloscope	FH Oscilloscope	Faderhaus-vst/fh-oscilloscope	v0.1.0	{"vst3": {"asset": "FHOscilloscope.vst3.zip", "bundle": "FH Oscilloscope.vst3", "oldBundles": ["PB Oscilloscope.vst3"]}}
 pb-visuals	FH Visuals	Faderhaus-vst/fh-visuals	v0.1.2	{"standalone": {"asset": "FHVisuals-Standalone.zip", "folder": "FH Visuals", "exe": "FH Visuals.exe"}, "vst3": {"asset": "FHVisuals.vst3.zip", "bundle": "FH Visuals.vst3"}}
 fh-sampler	FH Sampler	Faderhaus-vst/fh-sampler	v1.0.0	{"vst3": {"asset": "FHSampler.vst3.zip", "bundle": "FH Sampler.vst3"}}
-fh-ensemble-player	FH Ensemble Player	Faderhaus-vst/fh-ensemble-player	v1.0.0	{"vst3": {"asset": "FHEnsemblePlayer.vst3.zip", "bundle": "FH Ensemble Player.vst3"}}
+fh-ensemble-player	FH Ensemble Player	Faderhaus-vst/fh-ensemble-player	v1.0.1	{"vst3": {"asset": "FHEnsemblePlayer.vst3.zip", "bundle": "FH Ensemble Player.vst3"}}

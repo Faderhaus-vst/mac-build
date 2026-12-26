@@ -66,10 +66,10 @@ for id in "$@"; do
     fi
     IFS=$'\t' read -r _ name repo tag parts < <(grep "^$id	" "$list")
     s="$work/src/produkt"; b="$work/build/produkt"; l="$work/log/$id"
-    echo "::group::$name $tag"
+    echo "::group::$name $tag ${REF:+aus Zweig $REF}"   # REF: Stand vor dem Release bauen, Version bleibt die aus products.tsv
     rm -rf "$s" "$b" "$work/out/$id"
     {
-        git clone -q -c advice.detachedHead=false --depth 1 --branch "$tag" "https://github.com/$repo.git" "$s" || r=clone
+        git clone -q -c advice.detachedHead=false --depth 1 --branch "${REF:-$tag}" "https://github.com/$repo.git" "$s" || r=clone; echo "Commit $(git -C "$s" rev-parse HEAD)"
         extra=()
         if [ $r = ok ] && [ -f "$s/.gitmodules" ]; then
             # JUCE nur einmal je Stand, andere Submodule normal
