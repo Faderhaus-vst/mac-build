@@ -9,7 +9,7 @@ jobs:
   test:
     strategy: { fail-fast: false, matrix: { os: [macos-26, macos-15-intel] } }
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 60
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v7
       - if: inputs.run != ''
@@ -23,9 +23,11 @@ jobs:
       - if: always()
         run: |
           ditto -x -k got/Faderhaus-Mac.zip app
-          for p in products notinstalled; do
+          for p in products settings; do
             perl -e 'alarm shift; exec @ARGV' 180 app/Faderhaus.app/Contents/MacOS/Faderhaus --snapshot "$PWD/report/$p.png" --page $p --lang en || true
           done
+      - if: always()
+        run: bash mac/check-au.sh /usr/bin/true packages report   # alle Audio Units mit auval
       - if: always()
         uses: actions/upload-artifact@v7
         with: { name: 'published-${{ matrix.os }}', path: report }
