@@ -86,7 +86,7 @@ private:
     juce::TextButton scanButton { L ("Scannen", "Scan") }, editFoldersButton { L ("Bearbeiten", "Edit") }, moveButton { L ("Jetzt verschieben", "Move now") };
 
     // Formate
-    juce::ToggleButton vst3Toggle { "VST3" }, standaloneToggle { "Standalone" }, auToggle { "Audio Unit" };
+    juce::ToggleButton vst3Toggle { "VST3" }, standaloneToggle { "Standalone" };
 
     // Info-Knöpfe neben den Abschnittstiteln: Erklär-Kästen erst auf Klick (Rückmeldung 05.12.)
     struct Info

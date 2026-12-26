@@ -9,7 +9,7 @@ namespace
     String u (const char* s) { return String::fromUTF8 (s); }
 
     constexpr int pad = M::pagePadX, bodyTop = 22;
-    constexpr int genreMinW = 240, genreTileH = M::genreTileH, folderMinW = 260, folderTileH = M::folderTileH, gap = M::gridGap, maxColumns = 12;
+    constexpr int genreMinW = 240, packMinW = 320, genreTileH = M::genreTileH, folderMinW = 260, folderTileH = M::folderTileH, gap = M::gridGap, maxColumns = 12;
     constexpr int dropH = 110, listHeadH = 46, rowH = M::soundRowH, importRowH = 52;
     constexpr int maxSearchRows = 2000;
 
@@ -56,6 +56,147 @@ namespace
 }
 
 //==============================================================================
+/** Ein fertiges Soundpack: Cover, Hörprobe, Laden/Aktualisieren/Entfernen. */
+class SamplesPage::PackCard : public Component
+{
+public:
+    static constexpr int coverH = 132, height = 312;
+
+    PackCard (SamplesPage& o, const String& packId) : owner (o), id (packId)
+    {
+        for (auto* b : std::initializer_list<Button*> { &playButton, &mainButton, &openButton, &removeButton })
+            addAndMakeVisible (b);
+
+        pb::makeOnDark (playButton);
+        playButton.onClick   = [this] { owner.togglePackPreview (id); };
+        openButton.onClick   = [this] { owner.openInstalledPack (id); };
+        removeButton.onClick = [this] { owner.removePack (id); };
+        mainButton.onClick   = [this]
+        {
+            if (auto* p = owner.packById (id))
+            {
+                if (p->progress >= 0.0f) { if (p->cancel != nullptr) p->cancel->store (true); }
+                else                     owner.installPack (id);
+            }
+        };
+        update();
+    }
+
+    void update()
+    {
+        const auto* p = owner.packById (id);
+        if (p == nullptr)
+            return;
+
+        const bool busy = p->progress >= 0.0f, has = p->installed.isNotEmpty();
+        const bool newer = has && GitHub::compareVersions (p->installed, p->pack.version) < 0;
+        const bool playingNow = p->preview != File() && p->preview == owner.playing;
+
+        playButton.setVisible (p->pack.preview.isNotEmpty());
+        playButton.setButtonText (p->previewLoading ? L ("Lädt …", "Loading …") : playingNow ? L ("Stopp", "Stop") : L ("Anhören", "Listen"));
+        if (playingNow) pb::setSvgIcon (playButton, pb::icons::pause);
+        else            { pb::clearIcon (playButton); pb::setIcon (playButton, ds::Icon::play); }
+
+        pb::setProgress (mainButton, busy ? p->progress : -1.0f);
+        if (busy)
+            mainButton.setButtonText (L ("Abbrechen", "Cancel") + u ("  ·  ") + String (roundToInt (p->progress * 100.0f)) + u (" %"));
+        else
+        {
+            mainButton.setButtonText (newer ? L ("Aktualisieren", "Update") : L ("In die App laden", "Add to the app"));
+            pb::setIcon (mainButton, ds::Icon::download);
+            ds::makePrimary (mainButton);
+        }
+        mainButton.setVisible (busy || newer || ! has);
+        mainButton.setEnabled (! p->removing);
+
+        openButton.setButtonText (L ("Sounds zeigen", "Show sounds"));
+        openButton.setVisible (has && ! busy);
+        removeButton.setVisible (has && ! busy);
+        removeButton.setEnabled (! p->removing);
+        const auto name = p->pack.name;
+        playButton.setTitle (name + ": " + playButton.getButtonText());
+        mainButton.setTitle (name + ": " + mainButton.getButtonText());
+        openButton.setTitle (name + ": " + openButton.getButtonText());
+        removeButton.setTitle (name + ": " + removeButton.getTooltip());
+        resized();
+        repaint();
+    }
+
+    void resized() override
+    {
+        playButton.setBounds (14, coverH - M::btnH - 12, pb::idealButtonWidth (playButton) + 18, M::btnH);
+
+        auto row = getLocalBounds().removeFromBottom (M::btnH + 16).withTrimmedBottom (16).reduced (16, 0);
+        if (removeButton.isVisible())
+        {
+            removeButton.setBounds (row.removeFromRight (M::iconBtn));
+            row.removeFromRight (8);
+        }
+        if (mainButton.isVisible())
+        {
+            const int w = jmin (row.getWidth(), jmax (150, pb::idealButtonWidth (mainButton) + 24));
+            mainButton.setBounds (row.removeFromLeft (w));
+            row.removeFromLeft (8);
+        }
+        if (openButton.isVisible())
+            openButton.setBounds (row.removeFromLeft (jmin (row.getWidth(), pb::idealButtonWidth (openButton) + 14)));
+    }
+
+    void paint (Graphics& g) override
+    {
+        const auto* p = owner.packById (id);
+        if (p == nullptr)
+            return;
+
+        const auto& t = T();
+        const auto r = getLocalBounds().toFloat();
+        paint::card (g, r, false);
+
+        const auto art = r.withHeight ((float) coverH).reduced (1.0f, 0.0f).withTrimmedTop (1.0f);
+        const int cw = roundToInt (art.getWidth() * 2.0f), ch = roundToInt (art.getHeight() * 2.0f);
+        if (cover.getWidth() != cw || cover.getHeight() != ch)
+            cover = SampleArt::genreCover (p->pack.genre, cw, ch);
+        {
+            Graphics::ScopedSaveState s (g);
+            Path clip;
+            clip.addRoundedRectangle (art.getX(), art.getY(), art.getWidth(), art.getHeight(), 9.0f, 9.0f, true, true, false, false);
+            g.reduceClipRegion (clip);
+            g.setOpacity (1.0f);
+            g.drawImage (cover, art, RectanglePlacement::stretchToFit);
+            // unten dunkler, damit "Anhören" auf jedem Cover lesbar ist
+            g.setGradientFill (ColourGradient (Colours::black.withAlpha (0.0f), 0.0f, art.getCentreY() - 10.0f, Colours::black.withAlpha (0.62f), 0.0f, art.getBottom(), false));
+            g.fillRect (art);
+        }
+
+        auto text = r.withTrimmedTop ((float) coverH + 14.0f).reduced (16.0f, 0.0f);
+        g.setColour (t.alu.textTitle);
+        g.setFont (Font (sans (16.0f, ds::Weight::bold)));
+        g.drawText (p->pack.name, text.removeFromTop (22.0f), Justification::centredLeft, true);
+        g.setColour (t.textMuted);
+        g.setFont (Font (sans (12.5f)));
+        g.drawText (p->pack.genre + u (" · ") + countText (p->pack.sounds, L ("Sound", "sound"), L ("Sounds", "sounds")) + u (" · ") + sizeText (p->pack.size)
+                        + (p->pack.license.startsWith ("CC0") ? L (" · lizenzfrei", " · royalty-free") : String()),
+                    text.removeFromTop (19.0f), Justification::centredLeft, true);
+        text.removeFromTop (6.0f);
+        if (p->error.isNotEmpty())
+            drawWrapped (g, p->error, sans (13.0f, ds::Weight::semiBold), t.dangerInk, text.withHeight (58.0f), 3, 1.4f);
+        else
+            drawWrapped (g, p->pack.localDescription(), sans (13.0f), t.textBody, text.withHeight (58.0f), 3, 1.4f);
+    }
+
+    static String sizeText (int64 bytes) { return String (jmax (1, roundToInt ((double) bytes / 1.0e6))) + " MB"; }
+
+    const String& getId() const { return id; }
+
+private:
+    SamplesPage& owner;
+    const String id;
+    Image cover;
+    TextButton playButton, mainButton, openButton;
+    IconButton removeButton { L ("Pack entfernen", "Remove pack"), ds::Icon::trash };
+};
+
+//==============================================================================
 /** Inhalt unter der Kopfzeile (im Viewport): Kacheln, Sound-Liste oder Import-Liste. */
 class SamplesPage::Body : public Component
 {
@@ -67,13 +208,45 @@ public:
 
     bool showsList() const
     {
-        return owner.view == View::area || (owner.search.isNotEmpty() && owner.view != View::import);
+        return owner.view == View::area || (owner.search.isNotEmpty() && owner.view != View::import && owner.view != View::packs);
     }
 
     int columnsFor (int width, int minW) const { return jlimit (1, maxColumns, (width - 2 * pad + gap) / (minW + gap)); }
 
+    /** Karten der Soundpacks passend zu Liste und Suche. */
+    void updatePackCards()
+    {
+        StringArray wanted;
+        if (owner.view == View::packs)
+            for (auto& p : owner.packs)
+                if (owner.search.isEmpty() || (p.pack.name + " " + p.pack.genre).containsIgnoreCase (owner.search))
+                    wanted.add (p.pack.id);
+
+        StringArray shown;
+        for (auto& c : packCards)
+            shown.add (c->getId());
+        if (shown != wanted)
+        {
+            packCards.clear();
+            for (auto& id : wanted)
+            {
+                packCards.push_back (std::make_unique<PackCard> (owner, id));
+                addAndMakeVisible (*packCards.back());
+            }
+        }
+        else
+            for (auto& c : packCards)
+                c->update();
+    }
+
     int getIdealHeight (int width)
     {
+        if (owner.view == View::packs)
+        {
+            const int cols = columnsFor (width, packMinW), n = (int) packCards.size();
+            return bodyTop + jmax (1, (n + cols - 1) / cols) * (PackCard::height + gap) + pad;
+        }
+
         if (owner.view == View::import)
             return bodyTop + jmax (1, (int) importVisible().size()) * importRowH + 16 + pad;
 
@@ -96,6 +269,15 @@ public:
     {
         hits.clear();
         dropArea = {};
+        if (owner.view == View::packs)
+        {
+            const int cols = columnsFor (getWidth(), packMinW);
+            const int w = jmin (420, (getWidth() - 2 * pad - (cols - 1) * gap) / cols);
+            for (int k = 0; k < (int) packCards.size(); ++k)
+                packCards[(size_t) k]->setBounds (pad + (k % cols) * (w + gap), bodyTop + (k / cols) * (PackCard::height + gap), w, PackCard::height);
+            return;
+        }
+
         if (owner.view == View::import || showsList())
             return;
 
@@ -172,6 +354,23 @@ public:
     {
         const auto& t = T();
         const auto clip = g.getClipBounds();
+
+        if (owner.view == View::packs)
+        {
+            if (packCards.empty())
+            {
+                const auto e = Rectangle<float> ((float) pad, (float) bodyTop, (float) (getWidth() - 2 * pad), 92.0f);
+                paint::dashed (g, e, M::cardRadius, t.alu.textDisabled);
+                g.setColour (t.textMuted);
+                g.setFont (Font (sans (13.5f, ds::Weight::semiBold)));
+                g.drawText (owner.packsLoading           ? L ("Lade die Liste der Soundpacks …", "Loading the list of sound packs …")
+                            : owner.packsError.isNotEmpty() ? owner.packsError + L (" „Neu einlesen“ oben rechts versucht es noch einmal.", " “Rescan” at the top right tries again.")
+                            : owner.packs.empty()        ? L ("Noch keine Soundpacks. Schau bald wieder vorbei.", "No sound packs yet. Check back soon.")
+                                                         : L ("Kein Soundpack gefunden.", "No sound pack found."),
+                            e.reduced (20.0f, 0.0f), Justification::centred, true);
+            }
+            return;
+        }
 
         if (owner.view == View::import)
         {
@@ -825,6 +1024,7 @@ private:
     bool dragStarted = false, menuShown = false;
     std::map<String, Image> covers;
     std::map<String, WaveInfo> waves;
+    std::vector<std::unique_ptr<PackCard>> packCards;
     Component anchor;
     ThreadPool pool { ThreadPoolOptions().withThreadName ("Wellenform").withNumberOfThreads (1) };
 };
@@ -858,6 +1058,11 @@ SamplesPage::SamplesPage() : Thread ("Sample Packs")
         else                    show (View::genres);
     };
 
+    pb::setIcon (packsButton, ds::Icon::download);
+    packsButton.setTooltip (L ("Fertige Soundpacks von Faderhaus laden", "Get ready-made sound packs from Faderhaus"));
+    packsButton.onClick = [this] { stopPreview(); openPacks(); };
+    addChildComponent (packsButton);
+
     openFolderButton.onClick = [this]
     {
         auto target = root;
@@ -866,7 +1071,7 @@ SamplesPage::SamplesPage() : Thread ("Sample Packs")
         if (target.isDirectory())
             target.startAsProcess();
     };
-    rescanButton.onClick = [this] { rescan(); };
+    rescanButton.onClick = [this] { if (view == View::packs) loadPacks(); else rescan(); };
     deleteButton.onClick = [this]
     {
         if (view == View::genre && genreIndex >= 0)
@@ -931,6 +1136,9 @@ SamplesPage::SamplesPage() : Thread ("Sample Packs")
 
 SamplesPage::~SamplesPage()
 {
+    for (auto& p : packs)
+        if (p.cancel != nullptr)
+            p.cancel->store (true);
     stopThread (5000);
     stopTimer();
     transport.setSource (nullptr);
@@ -950,7 +1158,10 @@ void SamplesPage::setRoot (const File& newRoot)
 
     root = newRoot;
     genreIndex = areaIndex = -1;
-    view = View::genres;
+    if (view != View::packs)
+        view = View::genres;
+    for (auto& p : packs)
+        p.installed = SoundPacks::installedVersion (root, p.pack.id);
     rescan();
 }
 
@@ -1011,6 +1222,8 @@ void SamplesPage::run()
 
         if (wantView == View::import)
             sp->show (View::import);
+        else if (wantView == View::packs)
+            sp->packChanged();
         else if (wantView == View::area && a >= 0)
             sp->show (View::area, g, a);
         else if ((wantView == View::genre || wantView == View::area) && g >= 0)
@@ -1042,7 +1255,7 @@ void SamplesPage::show (View v, int g, int a)
     view = v;
     if (v != View::import)
     {
-        genreIndex = v == View::genres ? -1 : g;
+        genreIndex = v == View::genres || v == View::packs ? -1 : g;
         areaIndex = v == View::area ? a : -1;
     }
 
@@ -1168,6 +1381,12 @@ void SamplesPage::updateHeader()
                                        : countText ((int) g.areas.size(), L ("Ordner", "folder"), L ("Ordner", "folders")) + u (" · ") + countText (g.sounds, L ("Sound", "sound"), L ("Sounds", "sounds"))
                                              + u (" · ") + g.folder.getFullPathName();
     }
+    else if (view == View::packs)
+    {
+        title = "Soundpacks";
+        subtitle = L ("Fertige Sounds von Faderhaus. Sie landen in deinen Genre-Ordnern und dürfen in jeden Song, auch kommerziell.",
+                      "Ready-made sounds from Faderhaus. They go into your genre folders and may be used in any song, commercial too.");
+    }
     else
     {
         title = "Sample Packs";
@@ -1186,8 +1405,9 @@ void SamplesPage::updateHeader()
         subtitle = status;
 
     backButton.setVisible (false);   // ersetzt durch die Brotkrumen
-    addButton.setVisible (! importing);
-    openFolderButton.setVisible (! importing);
+    addButton.setVisible (! importing && view != View::packs);
+    packsButton.setVisible (view == View::genres);
+    openFolderButton.setVisible (! importing && view != View::packs);
     rescanButton.setVisible (! importing);
     deleteButton.setVisible (! importing && search.isEmpty() && (view == View::genre || view == View::area));
     deleteButton.setTooltip (view == View::genre ? L ("Genre löschen (Papierkorb)", "Delete genre (recycle bin)") : L ("Ordner löschen (Papierkorb)", "Delete folder (recycle bin)"));
@@ -1204,7 +1424,7 @@ void SamplesPage::updateHeader()
 int SamplesPage::headerHeight() const
 {
     if (view == View::import)  return 216;
-    if (view == View::genres)  return 98;
+    if (view == View::genres || view == View::packs)  return 98;
     if (view == View::genre && search.isEmpty())  return 172;
     return 118;
 }
@@ -1240,10 +1460,22 @@ void SamplesPage::resized()
     {
         auto b = bar;
         const int aw = pb::idealButtonWidth (addButton) + 18;
-        addButton.setBounds (b.removeFromRight (aw).withSizeKeepingCentre (aw, M::btnH + 4));
-        b.removeFromRight (12);
-        openFolderButton.setBounds (b.removeFromRight (M::iconBtn).withSizeKeepingCentre (M::iconBtn, M::iconBtn));
-        b.removeFromRight (12);
+        if (view != View::packs)
+        {
+            addButton.setBounds (b.removeFromRight (aw).withSizeKeepingCentre (aw, M::btnH + 4));
+            b.removeFromRight (12);
+        }
+        if (packsButton.isVisible())
+        {
+            const int kw = pb::idealButtonWidth (packsButton) + 18;
+            packsButton.setBounds (b.removeFromRight (kw).withSizeKeepingCentre (kw, M::btnH + 4));
+            b.removeFromRight (12);
+        }
+        if (view != View::packs)
+        {
+            openFolderButton.setBounds (b.removeFromRight (M::iconBtn).withSizeKeepingCentre (M::iconBtn, M::iconBtn));
+            b.removeFromRight (12);
+        }
         rescanButton.setBounds (b.removeFromRight (M::iconBtn).withSizeKeepingCentre (M::iconBtn, M::iconBtn));
         b.removeFromRight (12);
         deleteButton.setBounds (b.removeFromRight (M::iconBtn).withSizeKeepingCentre (M::iconBtn, M::iconBtn));
@@ -1259,6 +1491,7 @@ void SamplesPage::resized()
     viewport.setBounds (getLocalBounds().withTrimmedTop (headerHeight()));
     const int w = viewport.getWidth();   // Scrollbalken liegt im rechten Innenabstand
     viewport.setScrollBarsShown (true, false, false, false);
+    body->updatePackCards();
     body->setSize (w, jmax (body->getIdealHeight (w), viewport.getMaximumVisibleHeight()));
     body->layout();
 }
@@ -1323,9 +1556,10 @@ void SamplesPage::paint (Graphics& g)
     {
         const auto f = sans (26.0f, ds::Weight::extraBold, false, -0.005f);
         g.setFont (Font (f));
-        auto r = Rectangle<float> ((float) pad, 20.0f, (float) (addButton.getX() - pad - 260), 34.0f);
+        auto r = Rectangle<float> ((float) pad, 20.0f, (float) (rescanButton.getX() - pad - 60), 34.0f);
         StringArray parts { "Sample Packs" };
         if ((view == View::genre || view == View::area) && genreIndex >= 0) parts.add (genres[(size_t) genreIndex].name);
+        if (view == View::packs) parts.add ("Soundpacks");
         if (view == View::area && areaIndex >= 0) parts.add (genres[(size_t) genreIndex].areas[(size_t) areaIndex].name);
 
         for (int i = 0; i < parts.size(); ++i)
@@ -1345,8 +1579,8 @@ void SamplesPage::paint (Graphics& g)
         }
     }
 
-    int leftmost = addButton.getX();
-    for (auto* b : std::initializer_list<Component*> { &deleteButton, &rescanButton, &openFolderButton })
+    int leftmost = getWidth() - pad;
+    for (auto* b : std::initializer_list<Component*> { &addButton, &packsButton, &deleteButton, &rescanButton, &openFolderButton })
         if (b->isVisible()) leftmost = jmin (leftmost, b->getX());
     auto sub = Rectangle<float> ((float) pad, 60.0f, (float) (leftmost - pad - 16), 22.0f);
     if (scanning)
@@ -1368,7 +1602,7 @@ void SamplesPage::paint (Graphics& g)
     }
 
     // Haarnaht unter der Kopfzeile
-    const float hairY = view == View::genres ? 96.0f : 116.0f;
+    const float hairY = view == View::genres || view == View::packs ? 96.0f : 116.0f;
     paint::hair (g, (float) pad, (float) (getWidth() - pad), hairY);
 
     // Ordner-Ansicht: leere Ordner als Text rechts
@@ -1419,6 +1653,8 @@ void SamplesPage::paintOverChildren (Graphics& g)
 void SamplesPage::snapshotMenu (const String& which)
 {
     if (which == "add")        showAddMenu();
+    if (which.startsWith ("packinstall "))
+        installPack (which.fromFirstOccurrenceOf (" ", false, false));
     if (which == "area")       addArea();
     if (which == "importarea")
         for (int i = 0; i < (int) importItems.size(); ++i)
@@ -2231,6 +2467,8 @@ void SamplesPage::stopPreview()
     playing = File();
     stopTimer();
     body->repaint();
+    if (view == View::packs)
+        body->updatePackCards();
 }
 
 void SamplesPage::timerCallback()
@@ -2239,4 +2477,216 @@ void SamplesPage::timerCallback()
         stopPreview();
     else
         body->repaint();   // gespielter Teil der Wellenform
+}
+
+//==============================================================================
+void SamplesPage::openPacks()
+{
+    show (View::packs);
+    if (! packsLoading)
+        loadPacks();
+}
+
+SamplesPage::PackState* SamplesPage::packById (const String& id)
+{
+    for (auto& p : packs)
+        if (p.pack.id == id)
+            return &p;
+    return nullptr;
+}
+
+void SamplesPage::packChanged()
+{
+    if (view != View::packs)
+        return;
+    updateHeader();
+    resized();
+    repaint();
+}
+
+void SamplesPage::loadPacks()
+{
+    packsLoading = true;
+    packsError.clear();
+    packChanged();
+
+    Thread::launch ([sp = SafePointer<SamplesPage> (this), folder = root]
+    {
+        std::vector<SoundPacks::Pack> found;
+        const auto r = SoundPacks::fetch (found);
+        StringArray installed;
+        for (auto& p : found)
+            installed.add (SoundPacks::installedVersion (folder, p.id));
+
+        MessageManager::callAsync ([sp, r, found, installed]
+        {
+            if (sp == nullptr)
+                return;
+
+            sp->packsLoading = false;
+            sp->packsError = r.ok ? String() : r.error;
+            if (r.ok)
+            {
+                std::vector<PackState> next;
+                for (size_t i = 0; i < found.size(); ++i)
+                {
+                    PackState s;
+                    if (auto* old = sp->packById (found[i].id))
+                        s = *old;   // läuft gerade etwas, bleibt es sichtbar
+                    s.pack = found[i];
+                    if (s.progress < 0.0f && ! s.removing)
+                        s.installed = installed[(int) i];
+                    next.push_back (s);
+                }
+                sp->packs = std::move (next);
+            }
+            sp->packChanged();
+        });
+    });
+}
+
+void SamplesPage::installPack (const String& id)
+{
+    auto* p = packById (id);
+    if (p == nullptr || p->progress >= 0.0f || p->removing)
+        return;
+
+    if (! root.isDirectory())
+    {
+        if (onNeedRoot)
+            onNeedRoot();
+        return;
+    }
+
+    p->progress = 0.0f;
+    p->error.clear();
+    p->cancel = std::make_shared<std::atomic<bool>> (false);
+    packChanged();
+
+    Thread::launch ([sp = SafePointer<SamplesPage> (this), pack = p->pack, folder = root, cancel = p->cancel]
+    {
+        int lastPercent = -1;
+        const auto id = pack.id;
+        const std::function<bool (float)> report = [&lastPercent, &cancel, sp, id] (float done)   // ausgeschrieben: MSVC kommt mit [&] hier nicht zurecht
+        {
+            if (const int percent = roundToInt (done * 100.0f); percent != lastPercent)
+            {
+                lastPercent = percent;
+                MessageManager::callAsync ([sp, id, done]
+                {
+                    if (sp == nullptr) return;
+                    if (auto* s = sp->packById (id); s != nullptr && s->progress >= 0.0f) { s->progress = done; sp->packChanged(); }
+                });
+            }
+            return ! cancel->load();
+        };
+        const auto r = SoundPacks::install (folder, pack, report);
+
+        MessageManager::callAsync ([sp, id, folder, r, cancelled = cancel->load()]
+        {
+            if (sp == nullptr) return;
+            if (auto* s = sp->packById (id))
+            {
+                s->progress = -1.0f;
+                s->error = r.ok || cancelled ? String() : r.error;
+                if (folder == sp->root)
+                    s->installed = SoundPacks::installedVersion (sp->root, id);
+            }
+            sp->packChanged();
+            if (r.ok)
+                sp->rescan();
+        });
+    });
+}
+
+void SamplesPage::removePack (const String& id)
+{
+    auto* p = packById (id);
+    if (p == nullptr || p->progress >= 0.0f || p->removing)
+        return;
+
+    AlertWindow::showAsync (MessageBoxOptions()
+                                .withIconType (MessageBoxIconType::WarningIcon)
+                                .withTitle (lang::isGerman() ? u ("„") + p->pack.name + u ("“ entfernen?") : "Remove " + p->pack.name + "?")
+                                .withMessage (L ("Die Sounds des Packs kommen in den Papierkorb. Eigene und veränderte Dateien bleiben liegen.\nProjekte, die Sounds daraus benutzen, finden sie danach nicht mehr.",
+                                                 "The sounds of this pack go to the recycle bin. Your own and edited files stay.\nProjects that use its sounds will no longer find them."))
+                                .withButton (MessageBoxButtonOptions { L ("In den Papierkorb", "Move to recycle bin"), 1 }.setPreferredAction())
+                                .withButton (MessageBoxButtonOptions { L ("Abbrechen", "Cancel"), 0 }.setRole (MessageBoxButtonRole::cancel))
+                                .withAssociatedComponent (this),
+                            [sp = SafePointer<SamplesPage> (this), id] (int result)
+    {
+        auto* s = sp != nullptr && result == 1 ? sp->packById (id) : nullptr;
+        if (s == nullptr || s->progress >= 0.0f || s->removing)
+            return;
+
+        sp->stopPreview();
+        s->removing = true;
+        s->error.clear();
+        sp->packChanged();
+
+        Thread::launch ([sp, id, folder = sp->root]
+        {
+            const auto r = SoundPacks::remove (folder, id);
+            MessageManager::callAsync ([sp, id, r]
+            {
+                if (sp == nullptr) return;
+                if (auto* now = sp->packById (id))
+                {
+                    now->removing = false;
+                    now->error = r.ok ? String() : r.error;
+                    now->installed = SoundPacks::installedVersion (sp->root, id);
+                }
+                sp->packChanged();
+                sp->rescan();
+            });
+        });
+    });
+}
+
+void SamplesPage::togglePackPreview (const String& id)
+{
+    auto* p = packById (id);
+    if (p == nullptr || p->previewLoading)
+        return;
+
+    if (p->preview.existsAsFile())
+    {
+        if (playing == p->preview) stopPreview(); else play (p->preview);
+        packChanged();
+        return;
+    }
+
+    p->previewLoading = true;
+    p->error.clear();
+    packChanged();
+    Thread::launch ([sp = SafePointer<SamplesPage> (this), pack = p->pack]
+    {
+        File file;
+        const auto r = SoundPacks::fetchPreview (pack, file);
+        MessageManager::callAsync ([sp, id = pack.id, r, file]
+        {
+            if (sp == nullptr) return;
+            auto* s = sp->packById (id);
+            if (s == nullptr) return;
+            s->previewLoading = false;
+            if (r.ok) s->preview = file; else s->error = r.error;
+            if (r.ok && sp->view == View::packs && sp->isShowing())
+                sp->play (file);
+            sp->packChanged();
+        });
+    });
+}
+
+void SamplesPage::openInstalledPack (const String& id)
+{
+    if (auto* p = packById (id))
+    {
+        stopPreview();
+        for (int i = 0; i < (int) genres.size(); ++i)
+            if (genres[(size_t) i].name.equalsIgnoreCase (p->pack.genre))
+            {
+                show (View::genre, i);
+                return;
+            }
+    }
 }

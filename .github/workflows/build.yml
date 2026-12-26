@@ -12,7 +12,7 @@ concurrency:
   group: ${{ github.event_name }}
   cancel-in-progress: ${{ github.event_name == 'push' }}
 env:
-  PROBE: fh-oszillo
+  PROBE: pb-gain
   JUCE: d60b7a78030661574a615b586d9325ba7a7fa7dd
 jobs:
   plan:
@@ -97,6 +97,7 @@ jobs:
             chmod +x "$f"; mkdir -p report; "$f" pack.fhpack | tee report/packcheck.txt; [ "${PIPESTATUS[0]}" = 0 ]
           done
       - if: always()
+        env: { SOUNDPACKS: "${{ github.event_name == 'push' && '1' || '' }}" }
         run: bash mac/test-app.sh got/app/Faderhaus-Mac.zip packages report
       - if: always()
         timeout-minutes: 25

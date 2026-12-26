@@ -101,6 +101,7 @@ target_sources(PluginLauncher
         Source/StudioPage.cpp
         Source/SampleLibrary.cpp
         Source/SampleArt.cpp
+        Source/SoundPacks.cpp
         Source/SamplesPage.cpp
         Source/SettingsPage.cpp
         Source/Lang.cpp
@@ -139,6 +140,7 @@ target_link_libraries(PluginLauncher
         PluginLauncherData
         juce::juce_gui_extra
         juce::juce_audio_utils
+        juce::juce_cryptography
     PUBLIC
         juce::juce_recommended_config_flags
         juce::juce_recommended_lto_flags

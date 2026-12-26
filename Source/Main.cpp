@@ -254,7 +254,7 @@ public:
     static bool isToolRun (const String& args)
     {
         for (auto* flag : { "--selftest", "--snapshot", "--sampletest", "--sampletidy", "--logosheet", "--prepare-folder",
-                            "--shortcuttest", "--logoexport", "--genrecompare", "--langtest", "--sourcetest", "--installtest", "--starttimes" })
+                            "--shortcuttest", "--logoexport", "--genrecompare", "--langtest", "--sourcetest", "--installtest", "--starttimes", "--soundpacktest" })
             if (args.contains (flag))
                 return true;
         return false;
@@ -600,6 +600,16 @@ public:
             return;
         }
 
+        // Test der Soundpacks: --soundpacktest <ordner mit soundpacks.json> <bericht.txt> (Speicherort: <ordner>/library; ohne soundpacks.json die echte Liste)
+        if (commandLine.contains ("--soundpacktest"))
+        {
+            const auto args = getCommandLineParameterArray();
+            const int i = args.indexOf ("--soundpacktest");
+            setApplicationReturnValue (runSoundPackTest (File (args[i + 1]), File (args[i + 2])) ? 0 : 1);
+            quit();
+            return;
+        }
+
         // Test der Sprache: --langtest <ordner> (schreibt <ordner>/langtest.txt, fasst keine echten Einstellungen an)
         if (commandLine.contains ("--langtest"))
         {
@@ -721,6 +731,7 @@ public:
             if (value ("--fldb").isNotEmpty())    LauncherComponent::flDatabaseOverride = File (value ("--fldb"));
             if (value ("--index").isNotEmpty())   LauncherComponent::indexOverride = File (value ("--index"));
             if (value ("--news").isNotEmpty())    LauncherComponent::newsOverride = File (value ("--news"));
+            if (value ("--packindex").isNotEmpty()) SoundPacks::indexOverride = File (value ("--packindex"));
             if (value ("--previews").isNotEmpty()) LauncherComponent::previewsOverride = File (value ("--previews"));
             pb::paint::previewCover = args.contains ("--previewcover");
         }
@@ -1253,6 +1264,114 @@ private:
 
         undo << "#ERGEBNIS\t" << moved << " verschoben, " << failed << " Fehler, " << removed << " leere Ordner entfernt\n";
         undoFile.replaceWithText (undo);
+    }
+
+    /** Laden, Abbrechen, beschädigter Download, Aktualisieren und Entfernen in einem Testordner. Die Liste enthält das Pack
+        "test-pack" in zwei Versionen (test-pack und test-pack-neu), "kaputt" mit falscher Prüfsumme, "ausbruch" mit einem Pfad nach außen und "fremd" mit fremder Adresse. */
+    bool runSoundPackTest (const File& dir, const File& report)
+    {
+        String log;
+        int failed = 0;
+        const auto check = [&] (const char* what, bool ok, const String& detail = {}) { log << (ok ? "ok      " : "FEHLER  ") << String::fromUTF8 (what) << " " << detail << "\n"; if (! ok) ++failed; };
+
+        const auto root = dir.getChildFile ("library");
+        root.deleteRecursively();
+
+        // Ohne soundpacks.json im Ordner: die echte Liste aus dem Netz, jedes Pack und jede Hörprobe laden
+        if (! dir.getChildFile ("soundpacks.json").existsAsFile())
+        {
+            std::vector<SoundPacks::Pack> online;
+            const auto list = SoundPacks::fetch (online);
+            check ("Liste aus dem Netz:", list.ok && ! online.empty(), String (online.size()) + " Packs " + list.error);
+            for (auto& p : online)
+            {
+                root.createDirectory();
+                const auto in = SoundPacks::install (root, p, [] (float) { return true; });
+                const int sounds = root.findChildFiles (File::findFiles, true, "*.wav").size();
+                File preview;
+                const auto listen = SoundPacks::fetchPreview (p, preview);
+                check ("Pack aus dem Netz:", in.ok && sounds == p.sounds && listen.ok && preview.getSize() > 10000,
+                       p.name + ", " + String (sounds) + " Sounds " + in.error + listen.error);
+                root.deleteRecursively();   // nicht über den Papierkorb, dort lägen sonst alle Sounds
+            }
+            log << (failed == 0 ? "ALLES OK" : String (failed) + " FEHLER") << "\n";
+            report.replaceWithText (log);
+            return failed == 0;
+        }
+
+        const auto own = root.getChildFile ("Trap/Hat/eigener.wav");   // eigene Sammlung mit eigenem Ordnernamen
+        own.create();
+        own.replaceWithText ("eigene Datei");
+        const auto count = [&root] { return root.findChildFiles (File::findFiles, true, "*.wav").size(); };
+        const auto data = root.getChildFile (".faderhaus");
+
+        SoundPacks::indexOverride = dir.getChildFile ("soundpacks.json");
+        std::vector<SoundPacks::Pack> packs;
+        check ("Liste lesen", SoundPacks::fetch (packs).ok);
+        const auto pack = [&packs] (const String& id) -> const SoundPacks::Pack*
+        {
+            for (auto& p : packs) if (p.id == id) return &p;
+            return nullptr;
+        };
+        check ("fremde Adresse abgelehnt", pack ("fremd") == nullptr);
+        const auto *v1 = pack ("test-pack"), *v2raw = pack ("test-pack-neu"), *bad = pack ("kaputt");
+        if (v1 == nullptr || v2raw == nullptr || bad == nullptr)
+        {
+            check ("Testpacks da", false);
+            report.replaceWithText (log);
+            return false;
+        }
+        auto v2 = *v2raw;
+        v2.id = v1->id;
+
+        const auto go = [] (float) { return true; };
+        check ("beschädigter Download abgelehnt", ! SoundPacks::install (root, *bad, go).ok && count() == 1 && ! data.exists());
+        if (const auto* evil = pack ("ausbruch"))
+            check ("ZIP mit Pfad nach außen abgelehnt", ! SoundPacks::install (root, *evil, go).ok && count() == 1 && dir.findChildFiles (File::findFiles, true, "boese.wav").isEmpty());
+        check ("Abbrechen lässt nichts zurück", ! SoundPacks::install (root, *v1, [] (float p) { return p < 0.5f; }).ok && count() == 1 && ! data.exists());
+
+        const auto r1 = SoundPacks::install (root, *v1, go);
+        check ("laden", r1.ok && SoundPacks::installedVersion (root, v1->id) == v1->version, r1.error);
+        const auto hat = root.getChildFile ("Trap/Hat").getChildFile (v1->name);
+        check ("vorhandener Ordner Hat benutzt", hat.isDirectory() && ! root.getChildFile ("Trap/Hi Hats").exists());
+        check ("eigene Datei unverändert", own.loadFileAsString() == "eigene Datei");
+        const auto kicks = root.getChildFile ("Trap/Kicks").getChildFile (v1->name);
+        check ("Kick da", kicks.getChildFile ("Kick A.wav").existsAsFile());
+        const int sounds = count();
+
+        check ("nochmal laden verdoppelt nichts", SoundPacks::install (root, *v1, go).ok && count() == sounds);
+
+        kicks.getChildFile ("Kick A.wav").replaceWithText ("vom Benutzer bearbeitet");
+        check ("Aktualisieren", SoundPacks::install (root, v2, go).ok && SoundPacks::installedVersion (root, v1->id) == v2.version);
+        check ("bearbeiteter Sound bleibt", kicks.getChildFile ("Kick A.wav").loadFileAsString() == "vom Benutzer bearbeitet");
+        check ("alter Sound weg, neuer da", ! root.getChildFile ("Trap/Snares").exists() && root.getChildFile ("Trap/Claps").getChildFile (v1->name).getChildFile ("Clap A.wav").existsAsFile());
+
+        // Absturz mitten im Aktualisieren: zur Seite gelegter Sound kommt zurück
+        const auto clap = root.getChildFile ("Trap/Claps").getChildFile (v1->name).getChildFile ("Clap A.wav");
+        const auto aside = data.getChildFile ("temp-test-pack/old").getChildFile (clap.getRelativePathFrom (root));
+        aside.getParentDirectory().createDirectory();
+        clap.moveFileTo (aside);
+        SoundPacks::install (root, *bad, go);
+        check ("nach Absturz wiederhergestellt", ! SoundPacks::install (root, v2, [] (float) { return false; }).ok && clap.existsAsFile());
+
+        const auto r2 = SoundPacks::remove (root, v1->id);
+        check ("entfernen", r2.ok && SoundPacks::installedVersion (root, v1->id).isEmpty(), r2.error);
+        check ("eigene und bearbeitete Datei bleiben, sonst alles weg", count() == 2 && own.existsAsFile() && ! data.exists() && ! root.getChildFile ("Trap/Claps").exists());
+
+        // Weitere Packs der Liste (z. B. die echten): laden, Sounds zählen, wieder entfernen
+        for (auto& p : packs)
+        {
+            if (StringArray { "test-pack", "test-pack-neu", "ausbruch", "kaputt" }.contains (p.id)) continue;
+            const int before = count();
+            const auto in = SoundPacks::install (root, p, go);
+            const int added = count() - before;
+            const auto out = SoundPacks::remove (root, p.id);
+            check ("Pack laden und entfernen:", in.ok && added == p.sounds && out.ok && count() == before, p.name + ", " + String (added) + " Sounds " + in.error + out.error);
+        }
+
+        log << (failed == 0 ? "ALLES OK" : String (failed) + " FEHLER") << "\n";
+        report.replaceWithText (log);
+        return failed == 0;
     }
 
     void runSampleTest (const File& root, const File& report)

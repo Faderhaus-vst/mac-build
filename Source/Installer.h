@@ -7,18 +7,18 @@
     von selbst durchsucht. Der Ordner wird einmalig mit Admin-Freigabe angelegt, danach geht alles ohne. */
 namespace Installer
 {
-    enum class PartKind { app, vst3, standalone, au };   // au: Audio Unit, nur macOS
+    enum class PartKind { app, vst3, standalone };
 
     struct Installed
     {
         juce::String version;        // höchste gefundene Version, leer = nicht installiert
-        bool app = false, vst3 = false, standalone = false, au = false;
+        bool app = false, vst3 = false, standalone = false;
         bool vst3InOldFolder = false; // liegt noch im alten Ordner, den DAWs nicht durchsuchen
         bool vst3Legacy = false;      // nur unter früherem Namen/Ordner da (PB X.vst3, früherer VST3-Unterordner): ein Update ersetzt es
         bool programLegacy = false;   // Programm nur am früheren Ort (oldInstalls, z.B. Hummingbird\Hummingbird.exe): ein Update ersetzt es
         juce::File launchable;       // .exe zum Starten (App oder Standalone), sonst leer
 
-        bool any() const noexcept    { return app || vst3 || standalone || au; }
+        bool any() const noexcept    { return app || vst3 || standalone; }
     };
 
     struct Result
@@ -43,7 +43,6 @@ namespace Installer
 
     /** Alte Bundles eines Produkts: frühere Namen (oldBundles) und frühere Ordner, ohne das aktuelle Ziel. */
     std::vector<juce::File> legacyVst3Bundles (const Product&);
-    juce::File getComponentsFolder();     // Audio Units: ~/Library/Audio/Plug-Ins/Components (nur macOS, ohne Unterordner)
     juce::File getOldVst3Folder();        // bis Version 2.0.5: %LOCALAPPDATA%\Programs\Common\VST3 (findet keine DAW)
     void setVst3Folder (const juce::File& folderOrEmptyForDefault);
 

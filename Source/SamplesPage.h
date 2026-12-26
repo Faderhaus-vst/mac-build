@@ -2,6 +2,8 @@
 
 #include "Shell.h"
 #include "SampleLibrary.h"
+#include "SoundPacks.h"
+#include <atomic>
 #include <juce_audio_utils/juce_audio_utils.h>
 
 /**
@@ -14,6 +16,8 @@
 
     Oben rechts L ("Hinzufügen", "Add") (Sounds, Ordner, ZIP; auch per Drag & Drop): Genre wählen, die Sounds werden nach Dateinamen
     einsortiert, nicht erkannte zeigt die Seite zum Zuordnen an.
+
+    "Soundpacks" zeigt die fertigen Packs von Faderhaus: anhören, laden (in dieselben Ordner), aktualisieren, entfernen.
 */
 class SamplesPage : public juce::Component,
                     public juce::SettableTooltipClient,
@@ -41,6 +45,12 @@ public:
         Ergebnis kommt in done: leer = ok, sonst was nicht stimmt. */
     void selfTestAddFolder (const juce::String& name, std::function<void (const juce::String& problem)> done);
 
+    /** Die fertigen Soundpacks zeigen (lädt die Liste). */
+    void openPacks();
+
+    /** Wird gerufen, wenn ein Pack geladen werden soll, aber noch kein Speicherort eingerichtet ist. */
+    std::function<void()> onNeedRoot;
+
     /** Seitenbilder: ein Menü öffnen ("add", "area", "importarea"). */
     void snapshotMenu (const juce::String& which);
 
@@ -55,7 +65,7 @@ public:
     void fileDragExit (const juce::StringArray&) override              { dropHover = false; repaint(); }
 
 private:
-    enum class View { genres, genre, area, import };
+    enum class View { genres, genre, area, import, packs };
 
     struct Row
     {
@@ -64,6 +74,19 @@ private:
         int genre = -1, area = -1;
     };
 
+    /** Ein fertiges Soundpack und was gerade damit passiert. */
+    struct PackState
+    {
+        SoundPacks::Pack pack;
+        juce::String installed, error;          // geladene Version; letzter Fehler
+        float progress = -1.0f;                 // 0..1 während des Ladens
+        bool removing = false, previewLoading = false;
+        juce::File preview;                     // geladene Hörprobe
+        std::shared_ptr<std::atomic<bool>> cancel;
+    };
+
+    class PackCard;
+    friend class PackCard;
     class Body;
     friend class Body;
 
@@ -106,6 +129,15 @@ private:
     void runImport();
     void cancelImport();
 
+    // Soundpacks
+    void loadPacks();
+    PackState* packById (const juce::String& id);
+    void installPack (const juce::String& id);
+    void removePack (const juce::String& id);
+    void togglePackPreview (const juce::String& id);
+    void openInstalledPack (const juce::String& id);
+    void packChanged();
+
     // Vorhören
     void play (const juce::File&);
     void stopPreview();
@@ -132,7 +164,13 @@ private:
     View returnView = View::genres;
     int returnGenre = -1, returnArea = -1;
 
+    // Soundpacks
+    std::vector<PackState> packs;
+    bool packsLoading = false;
+    juce::String packsError;
+
     // Kopfzeile
+    juce::TextButton packsButton { "Soundpacks" };
     juce::TextButton backButton, addButton { L ("Hinzufügen", "Add") }, cancelButton { L ("Abbrechen", "Cancel") }, importButton,
                      assignAllButton, unknownTab, allTab;
     IconButton openFolderButton { L ("Ordner im Explorer öffnen", "Open folder in Explorer"), ds::Icon::folder },

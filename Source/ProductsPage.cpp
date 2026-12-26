@@ -30,7 +30,6 @@ namespace
         StringArray f;
         if (p.app.isUsed())        f.add ("App");
         if (p.vst3.isUsed())       f.add ("VST3");
-        if (p.au.isUsed())         f.add ("AU");
         if (p.standalone.isUsed()) f.add ("Standalone");
         return f;
     }

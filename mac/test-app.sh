@@ -10,6 +10,12 @@ for f in "$work/st/selftest.txt" "$work/installtest/installtest.txt" "$work/lang
     [ -f "$f" ] || { echo "FEHLT: $f"; failed=1; continue; }
     cp "$f" "$report/"; echo "== $(basename "$f")"; cat "$f"; grep -q "\[FAIL\]" "$f" && failed=1
 done
+# Soundpacks: alle Packs der echten Liste laden, prüfen, einsortieren, entfernen (rund 390 MB)
+if [ -n "$SOUNDPACKS" ]; then
+    mkdir -p "$work/sp"; perl -e 'alarm shift; exec @ARGV' 1500 "$exe" --soundpacktest "$work/sp" "$report/soundpacks.txt" || failed=1
+    echo "== Soundpacks"; cat "$report/soundpacks.txt"; grep -q "ALLES OK" "$report/soundpacks.txt" || failed=1
+    for p in products samples; do limit "$exe" --snapshot "$report/page-$p.png" --page $p --lang en; done
+fi
 # Fenster wirklich öffnen und fotografieren
 "$exe" & pid=$!; sleep 12
 kill -0 $pid 2>/dev/null || { echo "App beendet sich nach dem Start"; failed=1; }

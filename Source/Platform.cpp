@@ -487,6 +487,14 @@ namespace Platform
 
     juce::String assetName (const juce::String& windowsAsset)  { return windowsAsset; }
 
+    void hideFolder (const juce::File& folder)
+    {
+        const auto path = folder.getFullPathName();
+        const auto attributes = GetFileAttributesW (path.toWideCharPointer());
+        if (attributes != INVALID_FILE_ATTRIBUTES)
+            SetFileAttributesW (path.toWideCharPointer(), attributes | FILE_ATTRIBUTE_HIDDEN);
+    }
+
     juce::File programsRoot()
     {
         return juce::File::getSpecialLocation (juce::File::windowsLocalAppData).getChildFile ("Programs");

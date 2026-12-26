@@ -27,7 +27,6 @@ namespace
         StringArray parts;
         if (p.app.isUsed())        parts.add ("App");
         if (p.vst3.isUsed())       parts.add ("VST3");
-        if (p.au.isUsed())         parts.add ("AU");
         if (p.standalone.isUsed()) parts.add ("Standalone");
         return parts.joinIntoString (String::fromUTF8 ("  ·  "));
     }
@@ -36,7 +35,6 @@ namespace
     {
         std::vector<Installer::PartKind> kinds;
         if (p.vst3.isUsed())       kinds.push_back (Installer::PartKind::vst3);
-        if (p.au.isUsed())         kinds.push_back (Installer::PartKind::au);
         if (p.standalone.isUsed()) kinds.push_back (Installer::PartKind::standalone);
         if (p.app.isUsed())        kinds.push_back (Installer::PartKind::app);
         return kinds;
@@ -341,6 +339,7 @@ LauncherComponent::LauncherComponent (PropertiesFile& p, const File& dataDirecto
 
     addChildComponent (samplesPage);
     samplesPage.setCoverFolder (dataDir.getChildFile ("sample-covers"));
+    samplesPage.onNeedRoot = [this] { chooseSampleRoot ({}); };
 
     productsHolder.attach();
     studioHolder.attach();
@@ -1691,30 +1690,12 @@ void LauncherComponent::install (int index)
         if (kind == Installer::PartKind::app
             || (kind == Installer::PartKind::vst3 && installsFormat ("vst3"))
             || (kind == Installer::PartKind::standalone && (installsFormat ("standalone") || e.installed.standalone))   // Update erneuert, was da ist
-            || (kind == Installer::PartKind::vst3 && e.installed.vst3)
-            || (kind == Installer::PartKind::au && (installsFormat ("au") || e.installed.au)))
+            || (kind == Installer::PartKind::vst3 && e.installed.vst3))
             kinds.push_back (kind);
-
-    // ältere Releases haben noch keine Audio Unit: dann nur VST3, kein Fehler
-    const auto dropMissingAu = [&]
-    {
-        if (e.release->findAsset (e.product.au.asset) == nullptr)
-            kinds.erase (std::remove (kinds.begin(), kinds.end(), Installer::PartKind::au), kinds.end());
-    };
-    dropMissingAu();
     if (kinds.empty())
-    {
         kinds = usedParts (e.product);
-        dropMissingAu();
-    }
 
     installParts (index, kinds);
-}
-
-void LauncherComponent::installAudioUnit (int index)
-{
-    if (isPositiveAndBelow (index, (int) entries.size()) && entries[(size_t) index].product.au.isUsed())
-        installParts (index, { Installer::PartKind::au });
 }
 
 void LauncherComponent::installStandalone (int index)
@@ -1851,7 +1832,7 @@ void LauncherComponent::uninstall (int index)
     const auto shortPath = [] (const File& f)
     {
         const String sep (File::getSeparatorString());
-        const auto full = f.getFullPathName() + (f.isDirectory() && ! f.hasFileExtension (".vst3;.component") ? sep : String());
+        const auto full = f.getFullPathName() + (f.isDirectory() && ! f.getFileName().endsWithIgnoreCase (".vst3") ? sep : String());
         auto bits = StringArray::fromTokens (full, sep, {});
         bits.removeEmptyStrings();
         if (bits.size() <= 4)
@@ -1861,7 +1842,6 @@ void LauncherComponent::uninstall (int index)
                + (full.endsWith (sep) ? sep : String());
     };
     for (auto [kind, label, used] : { std::tuple<K, const char*, bool> { K::vst3, "VST3", entry.installed.vst3 },
-                                      { K::au, "Audio Unit", entry.installed.au },
                                       { K::standalone, "Standalone", entry.installed.standalone },
                                       { K::app, "App", entry.installed.app } })
         if (used)
@@ -1942,9 +1922,6 @@ void LauncherComponent::showMenu (int index, Component* target)
         else
             pb::addMenuItem (menu, 8, L ("Standalone installieren", "Install standalone"), ds::Icon::download, e.release.has_value() && ! e.busy);
     }
-    if (e.product.au.isUsed() && e.installed.any() && ! e.installed.au)
-        pb::addMenuItem (menu, 11, L ("Audio Unit installieren", "Install Audio Unit"), ds::Icon::download,
-                         e.release.has_value() && e.release->findAsset (e.product.au.asset) != nullptr && ! e.busy);
     menu.addSeparator();
     pb::addMenuItem (menu, 6, L ("Ordner öffnen", "Open folder"), ds::Icon::folder, e.installed.any());
     pb::addMenuItem (menu, 10, L ("Plugin suchen …", "Find plugin …"), ds::Icon::search, ! e.busy && pluginSearch == nullptr);
@@ -1965,7 +1942,6 @@ void LauncherComponent::showMenu (int index, Component* target)
                                 case 10: sp->searchForPlugins (index); break;
                                 case 3: sp->uninstall (index); break;
                                 case 8: sp->installStandalone (index); break;
-                                case 11: sp->installAudioUnit (index); break;
                                 case 9: sp->uninstallStandalone (index); break;
                                 case 4:
                                 {
@@ -2094,19 +2070,11 @@ StringArray LauncherComponent::getRepoNames() const
 
 bool LauncherComponent::installsFormat (const String& format) const
 {
-    if (format == "au")   // Audio Units: auf dem Mac von Anfang an dabei, sonst sehen Logic und GarageBand nichts
-        return Platform::isMac && props.getBoolValue ("audioUnits", true);
     return StringArray::fromTokens (props.getValue ("formats", "vst3"), ",", {}).contains (format);
 }
 
 void LauncherComponent::setInstallsFormat (const String& format, bool on)
 {
-    if (format == "au")
-    {
-        props.setValue ("audioUnits", on);
-        props.saveIfNeeded();
-        return;
-    }
     auto formats = StringArray::fromTokens (props.getValue ("formats", "vst3"), ",", {});
     formats.removeEmptyStrings();
     if (on) formats.addIfNotAlreadyThere (format);
@@ -3361,6 +3329,14 @@ void LauncherComponent::previewSamples (const File& root, const String& path, co
 //==============================================================================
 void LauncherComponent::snapshotOpen (const String& what)
 {
+    if (what == "packs" || what.startsWith ("packs:"))   // Soundpacks zeigen, mit id auch gleich laden
+    {
+        samplesPage.openPacks();
+        if (what.length() > 6)
+            Timer::callAfterDelay (700, [this, id = what.fromFirstOccurrenceOf (":", false, false)] { samplesPage.snapshotMenu ("packinstall " + id); });
+        return;
+    }
+
     const auto arg = what.fromFirstOccurrenceOf (":", false, false);
     const auto indexOf = [this] (const String& id, bool installedOnly)
     {

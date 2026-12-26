@@ -106,12 +106,12 @@ SettingsPage::SettingsPage (LauncherComponent& o) : owner (o)
     moveButton.onClick = [this] { owner.moveOldVst3Plugins(); };
 
     // Formate
-    for (auto* t : { &vst3Toggle, &auToggle, &standaloneToggle })
+    for (auto* t : { &vst3Toggle, &standaloneToggle })
         t->onClick = [this, t]
         {
-            const auto format = t == &vst3Toggle ? "vst3" : t == &auToggle ? "au" : "standalone";
+            const auto format = t == &vst3Toggle ? "vst3" : "standalone";
             // mindestens ein Format bleibt an
-            if (! vst3Toggle.getToggleState() && ! standaloneToggle.getToggleState() && ! auToggle.getToggleState())
+            if (! vst3Toggle.getToggleState() && ! standaloneToggle.getToggleState())
             {
                 t->setToggleState (true, dontSendNotification);
                 return;
@@ -214,7 +214,7 @@ SettingsPage::SettingsPage (LauncherComponent& o) : owner (o)
 
     for (auto* c : std::initializer_list<Component*> {
              &tokenEditor, &saveTokenButton, &createTokenLink, &editTokenLink, &importTokenLink,
-             &scanButton, &editFoldersButton, &moveButton, &vst3Toggle, &auToggle, &standaloneToggle, &flSortToggle, &flSortNowButton,
+             &scanButton, &editFoldersButton, &moveButton, &vst3Toggle, &standaloneToggle, &flSortToggle, &flSortNowButton,
              lightRadio.get(), darkRadio.get(), systemRadio.get(),
              langSystemRadio.get(), langEnglishRadio.get(), langGermanRadio.get(), pluginEnglishRadio.get(), pluginGermanRadio.get(),
              &changeSamplesButton, &openSamplesButton,
@@ -235,7 +235,6 @@ void SettingsPage::refreshValues()
         tokenStatus = tokenStatus.isNotEmpty() ? tokenStatus : (hasToken ? L ("Token gespeichert", "Token saved") : String (L ("Noch kein Token gespeichert", "No token saved yet")));
 
     vst3Toggle.setToggleState (owner.installsFormat ("vst3"), dontSendNotification);
-    auToggle.setToggleState (owner.installsFormat ("au"), dontSendNotification);
     standaloneToggle.setToggleState (owner.installsFormat ("standalone"), dontSendNotification);
 
     flSortToggle.setToggleState (owner.flSortEnabled(), dontSendNotification);
@@ -416,8 +415,6 @@ int SettingsPage::layout (int width)
              };
              line ("VST3", Installer::getVst3Folder().getFullPathName(), L ("hier installiert Faderhaus", "Faderhaus installs here"));
              line ({}, Platform::vst3Root, L ("durchsucht jede DAW, auch Unterordner", "every DAW scans it, including subfolders"));
-             if (Platform::isMac)
-                 line ("AU", Installer::getComponentsFolder().getFullPathName(), L ("Audio Units für Logic Pro und GarageBand", "Audio Units for Logic Pro and GarageBand"));
              const auto vst2 = owner.getVst2Folder();
              line ("VST2", vst2 != File() ? vst2.getFullPathName() : String (L ("Keine Angabe", "Not set")),
                    vst2 != File() ? String() : L ("gesucht wird in den üblichen VST2-Ordnern und der Liste von Vocal Chain", "searches the usual VST2 folders and Vocal Chain's list"));
@@ -443,19 +440,11 @@ int SettingsPage::layout (int width)
          });
 
     // 3. Plugin-Formate
-    row (L ("Plugin-Formate", "Plugin formats"), Platform::isMac ? L ("Welche Formate beim Installieren geladen werden. Logic Pro und GarageBand brauchen Audio Units.", "Which formats are downloaded when installing. Logic Pro and GarageBand need Audio Units.")
-                                                                       : L ("Welche Formate beim Installieren geladen werden. Standard ist nur VST3.", "Which formats are downloaded when installing. Default is VST3 only."),
+    row (L ("Plugin-Formate", "Plugin formats"), L ("Welche Formate beim Installieren geladen werden. Standard ist nur VST3.", "Which formats are downloaded when installing. Default is VST3 only."),
          [&] (int top)
          {
              vst3Toggle.setBounds (midX, top, toggleWidth (vst3Toggle), M::toggleH);
-             int x = midX + toggleWidth (vst3Toggle) + 10;
-             auToggle.setVisible (Platform::isMac);
-             if (Platform::isMac)
-             {
-                 auToggle.setBounds (x, top, toggleWidth (auToggle), M::toggleH);
-                 x += toggleWidth (auToggle) + 10;
-             }
-             standaloneToggle.setBounds (x, top, toggleWidth (standaloneToggle), M::toggleH);
+             standaloneToggle.setBounds (midX + toggleWidth (vst3Toggle) + 10, top, toggleWidth (standaloneToggle), M::toggleH);
              return infoHint ("formats", L ("Plugin-Formate", "Plugin formats"),
                               L ("Plugins kommen als VST3. Mit „Standalone“ wird bei jedem Plugin zusätzlich die eigenständige Fassung installiert. Einzeln geht das auch über „…“ › „Standalone installieren“ an der Produktkarte. Apps werden immer installiert. Updates erneuern alles, was schon installiert ist.",
                                  "Plugins come as VST3. With “Standalone”, every plugin also gets its standalone version. You can also do this per product via “…” › “Install standalone” on the product card. Apps are always installed. Updates renew everything that is already installed."),
