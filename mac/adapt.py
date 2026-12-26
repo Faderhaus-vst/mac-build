@@ -166,6 +166,16 @@ add_custom_command(TARGET PbEnsemblePlayer_AU POST_BUILD
     VERBATIM)
 """)
 
+if has('Source/Packs.cpp') and has('Tests/OszilloTest.cpp'):   # FH Oszillo: echtes Preset-Pack prüfen (läuft im Test-Job)
+    place('OszilloPackCheck.cpp', 'Tests/PackCheck.cpp')
+    edit(os.path.join(root, 'CMakeLists.txt'), lambda s: s if 'PbOszilloPackCheck' in s else s + """
+add_executable(PbOszilloPackCheck Tests/PackCheck.cpp)
+target_link_libraries(PbOszilloPackCheck PRIVATE PbOszillo)
+target_compile_definitions(PbOszilloPackCheck PRIVATE $<TARGET_PROPERTY:PbOszillo,COMPILE_DEFINITIONS>)
+target_include_directories(PbOszilloPackCheck PRIVATE $<TARGET_PROPERTY:PbOszillo,INCLUDE_DIRECTORIES>)
+target_compile_features(PbOszilloPackCheck PRIVATE cxx_std_17)
+""")
+
 if has('Source/PulseAudioDevices.h'):   # Vocal Chain, Audio Splitter
     subprocess.run([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'apps.py'), root], check=True)
 

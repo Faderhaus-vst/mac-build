@@ -139,6 +139,7 @@ P
         elif ! cmake --build "$b" -- -k 0 > "$l.build" 2>&1; then
             r=build; note="$(grep -c "error:" "$l.build") Fehler: $(grep -m1 "error:" "$l.build")"
         else
+            find "$b" -maxdepth 2 -type f -name "*PackCheck" -exec cp {} "$work/log/" \;
             python3 "$here/package.py" "$list" "$id" "$b" "$work/out" > "$l.pack" 2>&1 || { r=pack; note=$(tail -2 "$l.pack" | tr '\n\t' '  '); }
             # die zwei ausgelassenen Prüfungen rechnen Hunderte Bilder und brauchen eine Grafikkarte, die der Bau-Rechner nicht hat
             if ! (cd "$b" && ctest -C Release -E "PbVisualsPluginTest|PbViewerPluginTest" --timeout 900 --repeat until-pass:2 --output-on-failure > "$l.test" 2>&1); then

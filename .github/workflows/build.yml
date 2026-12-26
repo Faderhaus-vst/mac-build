@@ -90,6 +90,12 @@ jobs:
         with: { path: got }
       - run: mkdir -p packages && cp -R got/plugins-*/* packages/ && ditto -x -k got/app/PluginCheck.zip . && ls packages
       - run: bash mac/check-products.sh PluginCheck.app/Contents/MacOS/PluginCheck packages report
+      - run: |   # FH Oszillo: echtes Preset-Pack
+          for f in got/log-*/PbOszilloPackCheck; do
+            [ -f "$f" ] || continue
+            curl -fsSLo pack.fhpack https://github.com/Faderhaus-vst/oszillo-presets/releases/download/packs/night-shift.fhpack
+            chmod +x "$f"; mkdir -p report; "$f" pack.fhpack | tee report/packcheck.txt; [ "${PIPESTATUS[0]}" = 0 ]
+          done
       - if: always()
         run: bash mac/test-app.sh got/app/Faderhaus-Mac.zip packages report
       - if: always()
