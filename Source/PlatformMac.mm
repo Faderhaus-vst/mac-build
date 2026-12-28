@@ -192,4 +192,30 @@ namespace Platform
     int refreshShortcuts (const File&, const String&, const StringArray&, const File&) { return 0; }
 }
 
+//==============================================================================
+#import <AppKit/AppKit.h>
+
+namespace Platform
+{
+    Image captureWindow (void* handle)
+    {
+        auto* view = (NSView*) handle;
+        if (view == nil)
+            return {};
+        auto* rep = [view bitmapImageRepForCachingDisplayInRect: view.bounds];
+        if (rep == nil)
+            return {};
+        [view cacheDisplayInRect: view.bounds toBitmapImageRep: rep];
+        auto* png = [rep representationUsingType: NSBitmapImageFileTypePNG properties: @{}];
+        return png != nil ? ImageFileFormat::loadFrom (png.bytes, (size_t) png.length) : Image();
+    }
+
+    void setWindowBehind (void* handle, bool behind)
+    {
+        auto* window = ((NSView*) handle).window;
+        if (behind) [window orderBack: nil];
+        else        [window orderFrontRegardless];
+    }
+}
+
 #endif

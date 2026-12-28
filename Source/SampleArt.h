@@ -8,6 +8,12 @@ namespace SampleArt
     /** Outline-Icon passend zum Ordnernamen ("Hi Hats", "Kick", "808s" ...), Raster 20 x 20 wie das Designsystem. */
     void drawAreaIcon (juce::Graphics&, const juce::String& areaName, juce::Rectangle<float>, juce::Colour);
 
+    /** Farbe eines Bereichs in Preset Packs und Klangkarte ("Kicks", "Pads" ...); Unbekanntes bekommt eine ruhige eigene. */
+    juce::Colour areaColour (const juce::String& areaName);
+
+    /** Icon eines Preset-Bereichs (Keys, Plucks, Leads, Pads ...); andere Namen wie drawAreaIcon. */
+    void drawPresetIcon (juce::Graphics&, const juce::String& areaName, juce::Rectangle<float>, juce::Colour);
+
     /** Grundfarbe eines Genres (bekannte Genres haben feste Farben, sonst aus dem Namen). */
     juce::Colour genreColour (const juce::String& genre);
 

@@ -54,12 +54,14 @@ class SidebarItem : public juce::Button
 {
 public:
     SidebarItem (const juce::String& text, ds::Icon icon);
+    SidebarItem (const juce::String& text, const char* svgIcon) : SidebarItem (text, ds::Icon::music) { svg = svgIcon; }
 
     void setSelected (bool b) { selected = b; repaint(); }
     void paintButton (juce::Graphics&, bool over, bool down) override;
 
 private:
     ds::Icon icon;
+    const char* svg = nullptr;
     bool selected = false;
 };
 

@@ -293,6 +293,42 @@ namespace SampleArt
         }
     }
 
+    Colour areaColour (const String& areaName)
+    {
+        static const std::map<String, uint32> known = {
+            { "kicks", 0xfff0645a }, { "808s", 0xffff8a6b },     { "snares", 0xfff5a04b },    { "claps", 0xffffc069 },    { "snaps", 0xffffd9a0 },
+            { "rims", 0xffe58e4c },  { "hihats", 0xfff2d85c },   { "openhats", 0xffe3c840 },  { "cymbals", 0xffffeb9a },  { "percussion", 0xffa9cf6a },
+            { "cowbells", 0xffc8d67a }, { "fills", 0xffd8b06a }, { "drums", 0xfff0846a },     { "bass", 0xff6c8cf7 },     { "oneshots", 0xff58c9d6 },
+            { "melodies", 0xff55b9f0 }, { "keys", 0xff55b9f0 },  { "plucks", 0xff5fd9b0 },    { "leads", 0xff8fb4ff },    { "sequences", 0xff9a90f8 },
+            { "pads", 0xffb595f7 },  { "textures", 0xffcdb9f2 }, { "fx", 0xfff08cc8 },        { "vocals", 0xffff9ea8 },   { "brass", 0xffe8b45a },
+            { "loops", 0xff7fd0c0 }, { "misc", 0xff9aa3ad },
+        };
+        String key;
+        for (auto c : areaName.toLowerCase())
+            if (CharacterFunctions::isLetterOrDigit (c))
+                key << String::charToString (c);
+        if (const auto it = known.find (key); it != known.end())
+            return Colour (it->second);
+        return Colour::fromHSV ((float) ((uint32) key.hashCode() % 360u) / 360.0f, 0.42f, 0.92f, 1.0f);
+    }
+
+    void drawPresetIcon (Graphics& g, const String& areaName, Rectangle<float> area, Colour colour)
+    {
+        static const std::map<String, const char*> paths = {
+            { "Keys",      "M2.5 5.5a1.5 1.5 0 0 1 1.5-1.5h12a1.5 1.5 0 0 1 1.5 1.5v9a1.5 1.5 0 0 1-1.5 1.5H4a1.5 1.5 0 0 1-1.5-1.5Z M7.5 4v12 M12.5 4v12" },
+            { "Plucks",    "M3 4v12 M3 10C6 3 7 17 10 10s4 3 7 0" },
+            { "Leads",     "M2.5 14 7 5v9l5-9v9l5.5-9" },
+            { "Sequences", "M3 13v4 M6.5 8v9 M10 11v6 M13.5 4v13 M17 9v8" },
+            { "Pads",      "M2.5 5.5L3.3 4.6L4.2 4.1L5.0 4.3L5.8 5.0L6.7 6.0L7.5 6.7L8.3 6.9L9.2 6.4L10.0 5.5L10.8 4.6L11.7 4.1L12.5 4.3L13.3 5.0L14.2 6.0L15.0 6.7L15.8 6.9L16.7 6.4L17.5 5.5M2.5 10.0L3.3 9.1L4.2 8.6L5.0 8.8L5.8 9.5L6.7 10.5L7.5 11.2L8.3 11.4L9.2 10.9L10.0 10.0L10.8 9.1L11.7 8.6L12.5 8.8L13.3 9.5L14.2 10.5L15.0 11.2L15.8 11.4L16.7 10.9L17.5 10.0M2.5 14.5L3.3 13.6L4.2 13.1L5.0 13.3L5.8 14.0L6.7 15.0L7.5 15.7L8.3 15.9L9.2 15.4L10.0 14.5L10.8 13.6L11.7 13.1L12.5 13.3L13.3 14.0L14.2 15.0L15.0 15.7L15.8 15.9L16.7 15.4L17.5 14.5" },
+            { "Drums",     "M10 8.500C13.900 8.500 17 7.200 17 5.700S13.900 3 10 3 3 4.200 3 5.700 6.100 8.500 10 8.500Z M3 5.700v7.500C3 14.800 6.100 16.200 10 16.200s7-1.400 7-3V5.700 M7 8.200v7.700 M13 8.200v7.700" },
+            { "Brass",     "M3 8v4h3l9 4V4L6 8Z M17.5 8.5v3" },
+        };
+        if (const auto it = paths.find (areaName); it != paths.end())
+            pb::paint::svgIcon (g, it->second, area, colour);
+        else
+            drawAreaIcon (g, areaName, area, colour);
+    }
+
     Colour genreColour (const String& genre)
     {
         static const std::map<String, uint32> known = {

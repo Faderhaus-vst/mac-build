@@ -8,7 +8,7 @@ file(STRINGS "${CMAKE_CURRENT_SOURCE_DIR}/VERSION" APP_VERSION LIMIT_COUNT 1)
 string(STRIP "${APP_VERSION}" APP_VERSION)
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/VERSION")
 
-project(PluginLauncher VERSION ${APP_VERSION})
+project(PluginLauncher VERSION ${APP_VERSION} LANGUAGES C CXX)
 
 # GO-LIVE-SCHALTER (docs/go-live.md):
 #   OFF = wie bisher: private Repos den alten privaten Repos, GitHub-API mit Token aus den Einstellungen
@@ -33,7 +33,7 @@ if(APPLE)
     enable_language(OBJCXX)
     set(FADERHAUS_PLATFORM_SOURCE Source/PlatformMac.mm)
 elseif(FADERHAUS_LINUX)
-    set(FADERHAUS_PLATFORM_SOURCE Source/PlatformLinux.cpp)
+    set(FADERHAUS_PLATFORM_SOURCE Source/PlatformLinux.cpp Source/WindowCaptureLinux.cpp)
 else()
     set(FADERHAUS_PLATFORM_SOURCE Source/Platform.cpp)
 endif()
@@ -103,6 +103,15 @@ target_sources(PluginLauncher
         Source/SampleArt.cpp
         Source/SoundPacks.cpp
         Source/SamplesPage.cpp
+        Source/PresetFormats.cpp
+        Source/PresetLibrary.cpp
+        Source/PluginHost.cpp
+        Source/PluginHelper.cpp
+        Source/Preview.cpp
+        Source/PresetsPage.cpp
+        Source/SoundAnalysis.cpp
+        Source/SoundMapPage.cpp
+        libs/zstd/zstddeclib.c
         Source/SettingsPage.cpp
         Source/Lang.cpp
         Source/Catalog.cpp
@@ -126,6 +135,7 @@ target_compile_definitions(PluginLauncher
         JUCE_USE_CURL=$<BOOL:${FADERHAUS_LINUX}>
         JUCE_LOAD_CURL_SYMBOLS_LAZILY=1
         JUCE_USE_MP3AUDIOFORMAT=1
+        JUCE_PLUGINHOST_VST3=1
         FADERHAUS_PUBLIC_SOURCE=$<BOOL:${FADERHAUS_PUBLIC_SOURCE}>
         FADERHAUS_PRIVATE_REPO="${FADERHAUS_PRIVATE_REPO}"
         JUCE_APPLICATION_NAME_STRING="$<TARGET_PROPERTY:PluginLauncher,JUCE_PRODUCT_NAME>"
@@ -140,6 +150,7 @@ target_link_libraries(PluginLauncher
         PluginLauncherData
         juce::juce_gui_extra
         juce::juce_audio_utils
+        juce::juce_dsp
         juce::juce_cryptography
     PUBLIC
         juce::juce_recommended_config_flags

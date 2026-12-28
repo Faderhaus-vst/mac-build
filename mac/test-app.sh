@@ -16,6 +16,18 @@ if [ -n "$SOUNDPACKS" ]; then
     echo "== Soundpacks"; cat "$report/soundpacks.txt"; grep -q "ALLES OK" "$report/soundpacks.txt" || failed=1
     for p in products samples; do limit "$exe" --snapshot "$report/page-$p.png" --page $p --lang en; done
 fi
+# Preset Packs: echte Presets mit dem echten Plugin aufnehmen und ein Bild davon machen
+oszillo=$(ls "$packages"/fh-oszillo/*-Mac.vst3.zip 2>/dev/null | head -1)
+if [ -n "$oszillo" ]; then
+    mkdir -p "$work/pt/presets" "$work/pt/plugin"; ditto -x -k "$oszillo" "$work/pt/plugin"
+    curl -fsSLo "$work/pt/pack.zip" https://github.com/Faderhaus-vst/oszillo-presets/releases/download/packs/night-shift.fhpack
+    ditto -x -k "$work/pt/pack.zip" "$work/pt/presets"
+    limit "$exe" --presettest "$work/pt/presets" "$work/pt/bericht.txt" "$(find "$work/pt/plugin" -name "*.vst3" -maxdepth 2 | head -1)" || failed=1
+    echo "== Preset Packs"; cat "$work/pt/bericht.txt"; cp "$work/pt/bericht.txt" "$report/presets.txt"; cp "$work"/pt/presettest-*/bild.png "$report/presets-plugin.png"
+    grep -q "ALLES OK" "$work/pt/bericht.txt" || failed=1
+    limit "$exe" --snapshot "$report/page-presets.png" --page presets --lang en
+    limit "$exe" --snapshot "$report/page-map.png" --page map --lang en
+fi
 # Fenster wirklich öffnen und fotografieren
 "$exe" & pid=$!; sleep 12
 kill -0 $pid 2>/dev/null || { echo "App beendet sich nach dem Start"; failed=1; }

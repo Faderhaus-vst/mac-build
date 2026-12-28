@@ -129,6 +129,12 @@ namespace Platform
 
     /** Taskleiste und Startmenü hell (true) oder dunkel? Unabhängig von der Farbe der Apps. */
     bool systemUsesLightTheme();
+
+    /** Inhalt eines eigenen Fensters als Bild, samt fremder Fenster darin (Editor eines VST3). handle = Component::getWindowHandle().
+        Leeres Bild, wenn es nicht geht. */
+    juce::Image captureWindow (void* handle);
+    /** Eigenes Fenster hinter alle anderen legen (oder davor), ohne es zu aktivieren. */
+    void setWindowBehind (void* handle, bool behind);
 }
 
 namespace Platform

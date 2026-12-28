@@ -524,3 +524,54 @@ namespace Platform
                                      + psQuote (folder.getFullPathName()) + " -Recurse -Force -ErrorAction SilentlyContinue\"");
     }
 }
+
+namespace Platform
+{
+    juce::Image captureWindow (void* handle)
+    {
+        const auto hwnd = (HWND) handle;
+        RECT r {};
+        if (! IsWindow (hwnd) || ! GetClientRect (hwnd, &r) || r.right < 1 || r.bottom < 1)
+            return {};
+
+        const int w = r.right, h = r.bottom;
+        BITMAPINFO info {};
+        info.bmiHeader.biSize = sizeof (info.bmiHeader);
+        info.bmiHeader.biWidth = w;
+        info.bmiHeader.biHeight = -h;      // oben beginnt es
+        info.bmiHeader.biPlanes = 1;
+        info.bmiHeader.biBitCount = 32;
+
+        const auto screen = GetDC (nullptr);
+        const auto dc = CreateCompatibleDC (screen);
+        void* pixels = nullptr;
+        const auto bitmap = CreateDIBSection (screen, &info, DIB_RGB_COLORS, &pixels, nullptr, 0);
+        juce::Image img;
+        if (bitmap != nullptr && pixels != nullptr)
+        {
+            const auto old = SelectObject (dc, bitmap);
+            // 3 = nur der Inhalt (PW_CLIENTONLY) und auch, was die Grafikkarte zeichnet (PW_RENDERFULLCONTENT, ab Windows 8.1)
+            if (! PrintWindow (hwnd, dc, 3))
+                PrintWindow (hwnd, dc, 1);
+            GdiFlush();
+            img = juce::Image (juce::Image::RGB, w, h, false, juce::SoftwareImageType());
+            const juce::Image::BitmapData out (img, juce::Image::BitmapData::writeOnly);
+            for (int y = 0; y < h; ++y)
+            {
+                const auto* line = static_cast<const juce::uint32*> (pixels) + (size_t) y * (size_t) w;
+                for (int x = 0; x < w; ++x)
+                    out.setPixelColour (x, y, juce::Colour (line[x] | 0xff000000));
+            }
+            SelectObject (dc, old);
+        }
+        if (bitmap != nullptr) DeleteObject (bitmap);
+        DeleteDC (dc);
+        ReleaseDC (nullptr, screen);
+        return img;
+    }
+
+    void setWindowBehind (void* handle, bool behind)
+    {
+        SetWindowPos ((HWND) handle, behind ? HWND_BOTTOM : HWND_TOP, 0, 0, 0, 0, SWP_NOACTIVATE | SWP_NOMOVE | SWP_NOSIZE);
+    }
+}

@@ -280,6 +280,14 @@ namespace icons
     inline constexpr const char* grip     = "M7.5 5h.01 M12.5 5h.01 M7.5 10h.01 M12.5 10h.01 M7.5 15h.01 M12.5 15h.01";
     inline constexpr const char* pause    = "M7.5 5v10 M12.5 5v10";
     inline constexpr const char* arrowRight = "M4 10h12 M12 6l4 4-4 4";
+    inline constexpr const char* sliders  = "M5 3.5v13 M10 3.5v13 M15 3.5v13 M3.2 12.5h3.6 M8.2 7h3.6 M13.2 11h3.6";
+    inline constexpr const char* soundMap = "M5 6.2a1.4 1.4 0 1 0 0-.1Z M9 12.2a1.9 1.9 0 1 0 0-.1Z M13 5.2a1.6 1.6 0 1 0 0-.1Z M3.6 15a1.2 1.2 0 1 0 0-.1Z M14.4 15.4a1.2 1.2 0 1 0 0-.1Z";
+    inline constexpr const char* minus    = "M4 10h12";
+    inline constexpr const char* fitView  = "M4 8V4h4 M12 4h4v4 M16 12v4h-4 M8 16H4v-4";
+    inline constexpr const char* camera   = "M3 6.5h3l1.5-2h5l1.5 2h3a1 1 0 0 1 1 1V15a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V7.5a1 1 0 0 1 1-1Z M13 11a3 3 0 1 1-6 0a3 3 0 1 1 6 0Z";
+    inline constexpr const char* picture  = "M4 4h12a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1Z M3.5 14l4-4 3 3 2.500-2.500 4 4 M12.8 7.500h.01";
     inline constexpr const char* heart    = "M10 16C10 16 3.5 12.3 3.5 7.9A3.3 3.3 0 0 1 10 6.3 3.3 3.3 0 0 1 16.5 7.9C16.5 12.3 10 16 10 16z";
+    // dieselbe Form, mit Linien gefüllt (Icons werden nur als Linie gezeichnet)
+    inline constexpr const char* heartFilled = "M10 16C10 16 3.5 12.3 3.5 7.9A3.3 3.3 0 0 1 10 6.3 3.3 3.3 0 0 1 16.5 7.9C16.5 12.3 10 16 10 16z M5 6.7h3.500 M11.500 6.700h3.500 M4.500 7.700h11 M4.500 8.700h11 M5 9.700h10 M5.700 10.700h8.600 M6.500 11.700h7 M7.500 12.700h5 M8.700 13.700h2.600 M9.500 14.700h1";
 }
 }

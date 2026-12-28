@@ -1230,6 +1230,8 @@ void SamplesPage::run()
             sp->show (View::genre, g);
         else
             sp->show (View::genres);
+
+        if (sp->onScanned) sp->onScanned();
     });
 }
 

@@ -74,15 +74,18 @@ void SidebarItem::paintButton (Graphics& g, bool over, bool down)
     }
 
     auto content = r.reduced ((float) pb::M::navPadX, 0.0f);
-    pb::paint::icon (g, icon, content.removeFromLeft ((float) pb::M::navIcon).withSizeKeepingCentre ((float) pb::M::navIcon, (float) pb::M::navIcon),
-                     selected ? t.fh.textTitle : t.fh.textLabel);
+    const auto iconArea = content.removeFromLeft ((float) pb::M::navIcon).withSizeKeepingCentre ((float) pb::M::navIcon, (float) pb::M::navIcon);
+    const auto iconColour = selected ? t.fh.textTitle : t.fh.textLabel;
+    if (svg != nullptr) pb::paint::svgIcon (g, svg, iconArea, iconColour);
+    else                pb::paint::icon (g, icon, iconArea, iconColour);
     content.removeFromLeft ((float) pb::M::navGap);
 
     g.setColour (t.alu.textTitle);
     g.setFont (Font (pb::sans (13.5f, selected ? ds::Weight::semiBold : ds::Weight::medium)));   // ruhiger (2. Rückmeldung 05.12.)
     // Handoff §4: Home -> Start, Products -> Produkte (auf Deutsch)
     const auto name = getButtonText();
-    const String label = name == "Home" ? String (L ("Start", "Home")) : name == "Products" ? String (L ("Produkte", "Products")) : name;
+    const String label = name == "Home" ? String (L ("Start", "Home")) : name == "Products" ? String (L ("Produkte", "Products"))
+                       : name == "Sound Map" ? String (L ("Klangkarte", "Sound Map")) : name;
     g.drawText (label, content, Justification::centredLeft, true);
 
     if (hasKeyboardFocus (false))

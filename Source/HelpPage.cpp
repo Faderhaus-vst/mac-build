@@ -39,6 +39,7 @@ HelpPage::HelpPage (Kind k) : kind (k)
             { L ("Verwendete Komponenten", "Third-party components"),
               u ("• JUCE (Raw Material Software) – AGPLv3 – alle Plugins und Apps\n"
                  "• VST3 SDK (Steinberg Media Technologies) – MIT-Lizenz – alle Plugins\n"
+                 "• Zstandard (Meta Platforms) – BSD-Lizenz – diese App (Serum-2-Presets lesen)\n"
                  "• Source Sans 3 (Adobe) – SIL Open Font License 1.1 – Schrift dieser App, der FH-Plugins und Apps\n"
                  "• Manrope – SIL Open Font License 1.1 – FH Hummingbird\n"
                  "• Windows.Devices.Midi2 (Microsoft) – MIT-Lizenz – FH Hummingbird\n"
@@ -46,7 +47,7 @@ HelpPage::HelpPage (Kind k) : kind (k)
                  "• CLAP JUCE Extensions (Paul Walker) – MIT-Lizenz – FH Microwave\n"
                  "• Archivo, Barlow Condensed, JetBrains Mono – SIL Open Font License 1.1 – FH ShuffleFX\n"
                  "• FST (IEM, IOhannes m zmölnig) – GPLv3 – Vocal Chain"),
-              "juce vst3 sdk font schrift ofl mit gpl midi2 fst clap",
+              "juce vst3 sdk zstd zstandard bsd serum font schrift ofl mit gpl midi2 fst clap",
               { { "JUCE", ds::Icon::external, url ("https://github.com/juce-framework/JUCE/blob/master/LICENSE.md") },
                 { "VST3 SDK", ds::Icon::external, url ("https://github.com/steinbergmedia/vst3sdk/blob/master/LICENSE.txt") },
                 { "SIL OFL 1.1", ds::Icon::external, url ("https://openfontlicense.org") } } },

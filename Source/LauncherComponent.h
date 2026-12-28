@@ -10,6 +10,7 @@
 #include "ProductsPage.h"
 #include "StudioPage.h"
 #include "SamplesPage.h"
+#include "SoundMapPage.h"
 #include "SettingsPage.h"
 #include "UiCommon.h"
 #include "FlStudio.h"
@@ -86,7 +87,7 @@ public:
     void setToken (const juce::String&);
     void setThemeMode (ds::ThemeMode mode) { props.setValue ("theme", ds::Theme::modeToString (mode)); }
 
-    enum class Page { home, products, studio, samples, help, settings, licenses };
+    enum class Page { home, products, studio, samples, presets, map, help, settings, licenses };
     /** Lizenz-Seite öffnen; openItem >= 0 klappt diese Karte auf (HelpPage::privacyItem = Datenschutz). */
     void showLicenses (int openItem = -1);
     void showPage (Page);
@@ -103,6 +104,8 @@ public:
     /** Nur für Bilder der Seite: Speicherort ansehen, ohne ihn zu speichern. */
     void previewSamples (const juce::File& root, const juce::String& path, const juce::File& importSource = {});
     SamplesPage& getSamplesPage() { return samplesPage; }
+    PresetsPage& getPresetsPage() { return presetsPage; }
+    SoundMapPage& getSoundMapPage() { return soundMapPage; }
 
     // --- Einstellungen ----------------------------------------------------------------------------
     juce::StringArray getRepoNames() const;
@@ -340,7 +343,9 @@ private:
     SidebarItem homeItem    { "Home", ds::Icon::home },
                 productsItem { "Products", ds::Icon::grid },
                 studioItem  { "Studio Elements", ds::Icon::layers },
-                samplesItem { "Sample Packs", ds::Icon::music };
+                samplesItem { "Sample Packs", ds::Icon::music },
+                presetsItem { "Preset Packs", pb::icons::sliders },
+                mapItem     { "Sound Map", pb::icons::soundMap };
     SearchField search;
     DonateButton supportButton;   // "Spenden", links von "?"
     IconButton helpButton { L ("Wie kann ich helfen?", "How can I help?"), ds::Icon::help },
@@ -382,6 +387,14 @@ private:
 
     SamplesPage samplesPage;
     bool samplesLoaded = false;
+
+    // Preset Packs und Klangkarte (Plugins laufen dafür in einem eigenen Prozess)
+    PluginHelper pluginHelper;
+    PresetSounds presetSounds { pluginHelper };
+    PresetsPage presetsPage { pluginHelper, presetSounds };
+    SoundMapPage soundMapPage { presetSounds };
+    void setUpPresetPages();
+    PresetsPage::ProductPicture productPictureFor (const juce::String& instrumentName);
     std::unique_ptr<juce::FileChooser> sampleRootChooser;
 
     // Plugin suchen

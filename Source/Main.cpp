@@ -1,4 +1,7 @@
 #include "LauncherComponent.h"
+#include "PluginHelper.h"
+#include "PresetFormats.h"
+#include "SoundAnalysis.h"
 #include "SupportNudge.h"
 #include "Platform.h"
 #include "SampleLibrary.h"
@@ -254,7 +257,7 @@ public:
     static bool isToolRun (const String& args)
     {
         for (auto* flag : { "--selftest", "--snapshot", "--sampletest", "--sampletidy", "--logosheet", "--prepare-folder",
-                            "--shortcuttest", "--logoexport", "--genrecompare", "--langtest", "--sourcetest", "--installtest", "--starttimes", "--soundpacktest" })
+                            "--shortcuttest", "--logoexport", "--genrecompare", "--langtest", "--sourcetest", "--installtest", "--starttimes", "--soundpacktest", "--presettest" })
             if (args.contains (flag))
                 return true;
         return false;
@@ -263,7 +266,7 @@ public:
     bool moreThanOneInstanceAllowed() override
     {
         const auto args = getCommandLineParameters();
-        if (isToolRun (args) || args.contains ("--after-move"))
+        if (isToolRun (args) || PluginHelper::isHelperCommandLine (args) || args.contains ("--after-move"))
             return true;
 
         // Heruntergeladene exe, während die installierte läuft: selbst entscheiden (ersetzen oder nach vorn holen),
@@ -418,6 +421,10 @@ public:
 
     void initialise (const String& commandLine) override
     {
+        // Zweiter Prozess nur zum Öffnen von Plugins (Preset Packs, siehe PluginHelper.h)
+        if (PluginHelper::runAsHelper (commandLine))
+            return;
+
         starttime::mark ("initialise");
         // Mit Admin-Rechten gestartet (einmalig, per UAC): VST3-Ordner anlegen und dem Benutzer Schreibrechte geben.
         //   --prepare-folder "<ordner>" --sid <SID des Benutzers>
@@ -600,6 +607,15 @@ public:
             return;
         }
 
+        // Test von Preset Packs und Klangkarte, siehe PresetSelfTest.inc
+        if (commandLine.contains ("--presettest"))
+        {
+            const auto args = getCommandLineParameterArray();
+            const int i = args.indexOf ("--presettest");
+            runPresetTest (File (args[i + 1].unquoted()), File (args[i + 2].unquoted()), args.size() > i + 3 ? File (args[i + 3].unquoted()) : File());
+            return;
+        }
+
         // Test der Soundpacks: --soundpacktest <ordner mit soundpacks.json> <bericht.txt> (Speicherort: <ordner>/library; ohne soundpacks.json die echte Liste)
         if (commandLine.contains ("--soundpacktest"))
         {
@@ -760,8 +776,16 @@ public:
             const auto args = getCommandLineParameterArray();
             const auto value = [&args] (const char* key) { const int i = args.indexOf (key); return i >= 0 ? args[i + 1] : String(); };
 
+            // --openafter / --shootafter <Sekunden>: wann geöffnet und wann das Bild gemacht wird
+            const auto seconds = [&value] (const char* key, int standard) { const int n = value (key).getIntValue(); return 1000 * (n > 0 ? n : standard); };
+
             if (value ("--sampleroot").isNotEmpty())
                 mainWindow->content->previewSamples (File (value ("--sampleroot")), value ("--samplepath"), File (value ("--sampleimport")));
+
+            // --instrument "Name|Ordner|Plugin.vst3" (mehrere mit ;): Preset Packs füllen, nur im Test-Datenordner
+            for (auto& entry : StringArray::fromTokens (value ("--instrument"), ";", ""))
+                if (const auto parts = StringArray::fromTokens (entry, "|", ""); parts.size() >= 2)
+                    mainWindow->content->getPresetsPage().addInstrument (parts[0], File (parts[1]), parts[2].isNotEmpty() ? File (parts[2]) : File());
 
             const auto pageName = value ("--page");
             if (pageName == "mine")    mainWindow->content->openProductsTab (ProductsPage::Tab::mine);
@@ -772,6 +796,8 @@ public:
             mainWindow->content->showPage (pageName == "products" || pageName == "mine" || pageName == "updates" || pageName == "collections" || pageName == "notinstalled" ? LauncherComponent::Page::products
                                          : pageName == "studio"   ? LauncherComponent::Page::studio
                                          : pageName == "samples"  ? LauncherComponent::Page::samples
+                                         : pageName == "presets"  ? LauncherComponent::Page::presets
+                                         : pageName == "map"      ? LauncherComponent::Page::map
                                          : pageName == "help"     ? LauncherComponent::Page::help
                                          : pageName == "settings" ? LauncherComponent::Page::settings
                                          : pageName == "licenses" ? LauncherComponent::Page::licenses
@@ -784,7 +810,7 @@ public:
             // --open bell | dialog[:id] | product:<id>[:menu] | menu:filter:<name> | menu:samples:<name> | help:<n> | vendor:<name>
             const auto open = value ("--open");
             if (open.isNotEmpty())
-                Timer::callAfterDelay (17000, [this, open, exe, &props]
+                Timer::callAfterDelay (seconds ("--openafter", 17), [this, open, exe, &props]
                 {
                     if (mainWindow == nullptr) return;
                     // Dialoge der Selbstinstallation nur zeigen, nichts ausführen
@@ -842,7 +868,7 @@ public:
                         File (perf).replaceWithText (mainWindow->content->runPerfTest());
                 });
 
-            Timer::callAfterDelay (20000, [this, target, open, startScreen = pageName == "start"]
+            Timer::callAfterDelay (seconds ("--shootafter", 20), [this, target, open, startScreen = pageName == "start"]
             {
                 if (mainWindow != nullptr)
                 {
@@ -865,6 +891,9 @@ public:
 
     void shutdown() override
     {
+        PluginHelper::shutdownHelper();
+        presetTest = nullptr;
+
         if (mainWindow != nullptr && ! snapshotMode)
             appProperties.getUserSettings()->setValue ("windowState", mainWindow->getWindowStateAsString());
 
@@ -936,6 +965,8 @@ public:
         const auto name = args[i + 1].unquoted();
         if (name == "settings") mainWindow->content->showPage (LauncherComponent::Page::settings);
         if (name == "samples")  mainWindow->content->showPage (LauncherComponent::Page::samples);
+        if (name == "presets")  mainWindow->content->showPage (LauncherComponent::Page::presets);
+        if (name == "map")      mainWindow->content->showPage (LauncherComponent::Page::map);
         if (name == "studio")   mainWindow->content->showPage (LauncherComponent::Page::studio);
         if (name == "products") mainWindow->content->showPage (LauncherComponent::Page::products);
     }
@@ -1745,6 +1776,8 @@ private:
         outDir.getChildFile ("langtest.txt").replaceWithText (report);
         return allOk;
     }
+
+#include "PresetSelfTest.inc"
 
    #if JUCE_MAC
 #include "MacSelfTest.inc"

@@ -7,7 +7,7 @@ cd "$(dirname "$0")/.."; repo=$(cd "$1" && pwd)
 git -C "$repo" pull -q --ff-only origin main
 juce=$(git ls-files -s libs/JUCE | awk '{print $2}')
 git -C "$repo" ls-files -z | (cd "$repo" && xargs -0 rm -rf)
-git -c core.autocrlf=false -c core.eol=lf archive HEAD -- .gitignore .gitmodules CMakeLists.txt LICENSE VERSION catalog.json Source Resources design linux mac | tar -x -C "$repo"
+git -c core.autocrlf=false -c core.eol=lf archive HEAD -- .gitignore .gitmodules CMakeLists.txt LICENSE VERSION catalog.json Source Resources design libs/zstd linux mac | tar -x -C "$repo"
 rm -rf "$repo/linux/release"   # interne Skripte mit Pfaden dieses PCs
 mkdir -p "$repo/.github/workflows"; mv "$repo"/mac/*.yml "$repo/.github/workflows/"; mv "$repo/mac/build-repo-README.md" "$repo/README.md"
 cd "$repo"; git add -A; git update-index --chmod=+x mac/*.sh linux/*.sh

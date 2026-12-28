@@ -229,7 +229,8 @@ LauncherComponent::LauncherComponent (PropertiesFile& p, const File& dataDirecto
     logoWordmark = Drawable::createFromImageData (BinaryData::faderhauswortmarke_svg, BinaryData::faderhauswortmarke_svgSize);
 
     const std::pair<SidebarItem*, Page> nav[] = { { &homeItem, Page::home }, { &productsItem, Page::products },
-                                                  { &studioItem, Page::studio }, { &samplesItem, Page::samples } };
+                                                  { &studioItem, Page::studio }, { &samplesItem, Page::samples },
+                                                  { &presetsItem, Page::presets }, { &mapItem, Page::map } };
     for (auto [item, target] : nav)
     {
         addAndMakeVisible (item);
@@ -342,6 +343,8 @@ LauncherComponent::LauncherComponent (PropertiesFile& p, const File& dataDirecto
     addChildComponent (samplesPage);
     samplesPage.setCoverFolder (dataDir.getChildFile ("sample-covers"));
     samplesPage.onNeedRoot = [this] { chooseSampleRoot ({}); };
+
+    setUpPresetPages();
 
     productsHolder.attach();
     studioHolder.attach();
@@ -2757,7 +2760,7 @@ void LauncherComponent::resized()
     // Leiste über die ganze Höhe
     sidebarArea = r.removeFromLeft (M::sidebarW);
     auto nav = sidebarArea.reduced (M::sidebarPadX, 0).withTrimmedTop (sidebarLabelY() + 16 + 10);
-    for (auto* item : { &homeItem, &productsItem, &studioItem, &samplesItem })
+    for (auto* item : { &homeItem, &productsItem, &studioItem, &samplesItem, &presetsItem, &mapItem })
     {
         item->setBounds (nav.removeFromTop (M::navH));
         nav.removeFromTop (2);
@@ -2841,7 +2844,8 @@ void LauncherComponent::resized()
     productsHolder.layout (fullW);
     studioHolder.layout (fullW);
 
-    samplesPage.setBounds (content.withWidth (pageW).translated (PageHolder::pageOffsetFor (fullW), 0));
+    for (auto* c : std::initializer_list<Component*> { &samplesPage, &presetsPage, &soundMapPage })
+        c->setBounds (content.withWidth (pageW).translated (PageHolder::pageOffsetFor (fullW), 0));
 
     // Einstellungen
     settingsViewport.setBounds (content);
@@ -2890,7 +2894,10 @@ void LauncherComponent::showPageImpl (Page target)
     productsItem.setSelected (page == Page::products);
     studioItem.setSelected (page == Page::studio);
     samplesItem.setSelected (page == Page::samples);
-    search.setPlaceholder (page == Page::samples ? L ("Sounds durchsuchen", "Search sounds") : page == Page::studio ? L ("Plugins auf diesem PC durchsuchen", "Search plugins on this PC")
+    presetsItem.setSelected (page == Page::presets);
+    mapItem.setSelected (page == Page::map);
+    search.setPlaceholder (page == Page::samples ? L ("Sounds durchsuchen", "Search sounds")
+                           : page == Page::presets ? L ("Presets durchsuchen", "Search presets") : page == Page::map ? L ("Klänge durchsuchen", "Search all sounds") : page == Page::studio ? L ("Plugins auf diesem PC durchsuchen", "Search plugins on this PC")
                                                  : page == Page::help ? L ("Hilfe durchsuchen", "Search help") : page == Page::licenses ? L ("Lizenzen durchsuchen", "Search licenses") : L ("Plugins und Apps durchsuchen", "Search plugins and apps"));
     helpButton.setToggleState (page == Page::help, dontSendNotification);
     settingsButton.setToggleState (page == Page::settings, dontSendNotification);
@@ -2900,6 +2907,7 @@ void LauncherComponent::showPageImpl (Page target)
     productsViewport.setVisible (page == Page::products);
     studioViewport.setVisible (page == Page::studio);
     samplesPage.setVisible (page == Page::samples);
+    presetsPage.setVisible (page == Page::presets);
     helpViewport.setVisible (page == Page::help);
     licensesViewport.setVisible (page == Page::licenses);
 
@@ -2909,6 +2917,12 @@ void LauncherComponent::showPageImpl (Page target)
         samplesLoaded = true;
         samplesPage.setRoot (getSampleRoot());
     }
+
+    if (page == Page::presets || page == Page::map)
+        presetsPage.ensureLoaded();
+    if (page == Page::map)
+        soundMapPage.setSampleRoot (samplesLoaded ? samplesPage.getRoot() : getSampleRoot());
+    soundMapPage.setVisible (page == Page::map);      // liest beim Anzeigen ein, was sich geändert hat
 
     // Studio Elements liest beim ersten Öffnen die Plugins auf diesem PC ein
     if (page == Page::studio && ! studioScanned)
@@ -2928,11 +2942,52 @@ void LauncherComponent::applySearch (const String& text)
     licensesPage.setFilter (productFilter);
     studioPage.setSearch (productFilter);
     samplesPage.setSearch (productFilter);
+    presetsPage.setSearch (productFilter);
+    soundMapPage.setSearch (productFilter);
 
     if (productFilter.isNotEmpty() && (page == Page::home || page == Page::settings))
         showPage (Page::products);
 
     triggerAsyncUpdate();
+}
+
+//==============================================================================
+void LauncherComponent::setUpPresetPages()
+{
+    addChildComponent (presetsPage);
+    addChildComponent (soundMapPage);
+    presetSounds.setFolder (dataDir.getChildFile ("preset-sounds"));
+    presetsPage.setDataFolder (dataDir);
+    soundMapPage.setDataFolder (dataDir);
+    presetsPage.productPicture = [this] (const String& name) { return productPictureFor (name); };
+    presetsPage.extraPluginFolders = [this] { return Array<File> { Installer::getVst3Folder(), Installer::getDefaultVst3Folder() }; };
+    presetsPage.onChanged = [this] { soundMapPage.sourcesChanged(); };
+    samplesPage.onScanned = [this] { soundMapPage.setSampleRoot (samplesPage.getRoot()); soundMapPage.sourcesChanged(); };
+    presetsPage.onShowInMap = [this] (const String& id, const String& folder)
+    {
+        soundMapPage.focusOn (id, folder);
+        showPage (Page::map);
+    };
+    soundMapPage.instruments = [this]() -> const std::vector<PresetsPage::Loaded>& { return presetsPage.getInstruments(); };
+    soundMapPage.onOpenSamples = [this] { showPage (Page::samples); };
+    soundMapPage.onOpenPresets = [this] { showPage (Page::presets); };
+}
+
+/** Bild eines eigenen Produkts für die Kachel in Preset Packs ("Oszillo" -> FH Oszillo). */
+PresetsPage::ProductPicture LauncherComponent::productPictureFor (const String& name)
+{
+    const auto plain = PresetLibrary::plainName (name);
+    for (auto& e : entries)
+        if (plain.isNotEmpty() && PresetLibrary::plainName (e.product.name) == plain)
+        {
+            const auto shots = pb::paint::shotsFor (&previews, e.product.id);
+            requestPreview (e.product.id);
+            PresetsPage::ProductPicture p;
+            p.known = true;
+            p.image = ds::isDark() && shots.dark != nullptr ? shots.dark : shots.light != nullptr ? shots.light : shots.dark;
+            return p;
+        }
+    return {};
 }
 
 std::vector<FeedItem> LauncherComponent::buildFeed() const
@@ -3369,6 +3424,13 @@ void LauncherComponent::previewSamples (const File& root, const String& path, co
 //==============================================================================
 void LauncherComponent::snapshotOpen (const String& what)
 {
+    if (what.startsWith ("preset:")) { presetsPage.openForTest (what.fromFirstOccurrenceOf (":", false, false)); return; }
+    if (what.startsWith ("map:"))
+    {
+        for (auto& step : StringArray::fromTokens (what.fromFirstOccurrenceOf (":", false, false), ",", ""))
+            soundMapPage.openForTest (step);
+        return;
+    }
     if (what == "packs" || what.startsWith ("packs:"))   // Soundpacks zeigen, mit id auch gleich laden
     {
         samplesPage.openPacks();

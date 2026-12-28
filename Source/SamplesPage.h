@@ -50,6 +50,8 @@ public:
 
     /** Wird gerufen, wenn ein Pack geladen werden soll, aber noch kein Speicherort eingerichtet ist. */
     std::function<void()> onNeedRoot;
+    /** Sounds neu eingelesen (die Klangkarte zieht nach). */
+    std::function<void()> onScanned;
 
     /** Seitenbilder: ein Menü öffnen ("add", "area", "importarea"). */
     void snapshotMenu (const juce::String& which);
