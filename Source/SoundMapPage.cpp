@@ -718,6 +718,10 @@ void SoundMapPage::updateButtons()
     }
     recordButton.setButtonText (recording ? L ("Anhalten", "Stop") : any ? L ("Auf die Karte holen", "Add to the map") : L ("Presets aufnehmen", "Record presets"));
     recordButton.setVisible (missing > 0 || recording);
+    // ohne Klänge liegen die Knöpfe auf der dunklen Karte, sonst in der hellen Hinweiszeile
+    recordButton.getProperties().set (pb::onDarkProperty, ! any);
+    pb::makeOnDark (samplesButton);
+    pb::makeOnDark (presetsButton);
     const bool empty = ! any && ! busy && missing == 0 && ! recording;
     samplesButton.setVisible (empty);
     presetsButton.setVisible (empty);
@@ -917,7 +921,7 @@ void SoundMapPage::paint (Graphics& g)
     if (items.empty())
     {
         auto c = area.withSizeKeepingCentre (jmin (560.0f, area.getWidth() - 60.0f), 170.0f).translated (0.0f, -34.0f);
-        paint::svgIcon (g, icons::soundMap, c.removeFromTop (52.0f).withSizeKeepingCentre (38.0f, 38.0f), t.accent, 1.4f);
+        paint::svgIcon (g, icons::soundMap, c.removeFromTop (52.0f).withSizeKeepingCentre (38.0f, 38.0f), t.fh.readout, 1.4f);
         c.removeFromTop (8.0f);
         const bool working = busy || recording;
         g.setColour (t.fh.readout);
@@ -929,7 +933,7 @@ void SoundMapPage::paint (Graphics& g)
         {
             const float part = recording ? (float) recordDone / (float) jmax (1, recordTotal) : n > 0 ? (float) done.load() / (float) n : 0.0f;
             c.removeFromTop (12.0f);
-            paint::meter (g, c.removeFromTop (6.0f).withSizeKeepingCentre (260.0f, 6.0f), part, t.accent);
+            paint::meter (g, c.removeFromTop (6.0f).withSizeKeepingCentre (260.0f, 6.0f), part, t.fh.readout);
         }
         else
             drawWrapped (g, missing > 0 ? L ("Die App spielt jedes Preset einmal lautlos im Hintergrund ab. Danach kennt sie seinen Klang.", "The app plays each preset once silently in the background. After that it knows how it sounds.")
