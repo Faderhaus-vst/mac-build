@@ -3,6 +3,7 @@
 #if JUCE_MAC
 
 #include <juce_gui_basics/juce_gui_basics.h>
+#import <AppKit/AppKit.h>   // vor "using namespace juce", sonst ist Point mehrdeutig
 #import <Foundation/Foundation.h>
 #include <libproc.h>
 #include <signal.h>
@@ -193,8 +194,6 @@ namespace Platform
 }
 
 //==============================================================================
-#import <AppKit/AppKit.h>
-
 namespace Platform
 {
     Image captureWindow (void* handle)
