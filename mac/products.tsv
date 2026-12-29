@@ -102,3 +102,4 @@ pb-visuals	FH Visuals	Faderhaus-vst/fh-visuals	v0.1.2	{"standalone": {"asset": "
 fh-sampler	FH Sampler	Faderhaus-vst/fh-sampler	v1.0.0	{"vst3": {"asset": "FHSampler.vst3.zip", "bundle": "FH Sampler.vst3"}}
 fh-ensemble-player	FH Ensemble Player	Faderhaus-vst/fh-ensemble-player	v1.0.1	{"vst3": {"asset": "FHEnsemblePlayer.vst3.zip", "bundle": "FH Ensemble Player.vst3"}}
 pb-walnut	FH Walnut	Faderhaus-vst/fh-walnut	v0.2.0	{"vst3": {"asset": "FHWalnut.vst3.zip", "bundle": "FH Walnut.vst3"}}
+pb-air	FH Air	Faderhaus-vst/fh-air	v0.1.0	{"vst3": {"asset": "FHAir.vst3.zip", "bundle": "FH Air.vst3"}}
